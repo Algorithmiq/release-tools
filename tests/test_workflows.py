@@ -524,7 +524,7 @@ NOT_MERGE_GROUP = "github.event_name != 'merge_group'"
 @pytest.mark.parametrize(
     ("job", "name", "checks"),
     [
-        ("title", "PR title", "amannn/action-semantic-pull-request@v6.1.2"),
+        ("title", "PR title", "amannn/action-semantic-pull-request"),
         ("migration", "Migration notes", None),
     ],
 )
@@ -543,7 +543,8 @@ def test_pr_checks_job_reports_in_a_merge_queue_without_checking(
     for step in rest:
         assert step["if"] == NOT_MERGE_GROUP
     if checks:
-        assert [step.get("uses") for step in rest] == [checks]
+        # Any version: Dependabot bumps it.
+        assert [step.get("uses", "").partition("@")[0] for step in rest] == [checks]
 
 
 @pytest.mark.parametrize("job", ["title", "migration"])

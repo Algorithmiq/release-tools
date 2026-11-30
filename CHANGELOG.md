@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here.
 
+## 1.6.4 (2026-11-30)
+
+### Fixes
+
+- **sbom:** Write the SBOM on Python 3.14, which has lxml's wheels ([#133](https://github.com/Algorithmiq/release-tools/pull/133))
+
 ## 1.6.3 (2026-11-19)
 
 ### Fixes

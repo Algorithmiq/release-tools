@@ -94,7 +94,7 @@ runs:
             --no-install-project ${args[@]+"${args[@]}"}
           # Python 3.14, not the newest: lxml, which cyclonedx-bom needs, can be released
           # without wheels for the newest (6.2.1 had none for 3.15), and its build then fails.
-          uvx --python 3.14 --from cyclonedx-bom==8.0.1 cyclonedx-py environment "$environment" \
+          uvx --python 3.14 --from cyclonedx-bom==9.0.0 cyclonedx-py environment "$environment" \
             --pyproject pyproject.toml --mc-type "$COMPONENT_TYPE" --output-reproducible \
             --output-file "$file"
           # A dynamic version isn't in pyproject.toml: give the root component the tag's.

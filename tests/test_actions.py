@@ -706,10 +706,16 @@ def test_sbom_sets_up_uv_without_a_cache() -> None:
     assert sbom["id"] == "sbom"
 
 
-def test_sbom_pins_cyclonedx_bom_as_the_dev_dependencies() -> None:
+def cyclonedx_bom_pin() -> str:
+    """Return the cyclonedx-bom==X of the dev dependencies: the sbom action runs it."""
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     (pin,) = re.findall(r'"(cyclonedx-bom==[\d.]+)"', pyproject)
-    assert f"uvx --from {pin} cyclonedx-py environment" in script("sbom")
+    return pin
+
+
+def test_sbom_pins_cyclonedx_bom_as_the_dev_dependencies() -> None:
+    pin = cyclonedx_bom_pin()
+    assert f"uvx --python 3.14 --from {pin} cyclonedx-py environment" in script("sbom")
 
 
 DEMO_PYPROJECT = """\
@@ -757,10 +763,11 @@ def sbom_bin_dir(bin_dir: Path, tmp_path: Path) -> Path:
     cyclonedx = shutil.which("cyclonedx-py")
     assert cyclonedx, "cyclonedx-py is missing: run the tests with `just test`"
     uvx = bin_dir / "uvx"
-    # uvx --from cyclonedx-bom==X cyclonedx-py ARGS...
+    # uvx [--python X] --from cyclonedx-bom==X cyclonedx-py ARGS...: run ARGS.
     uvx.write_text(
         f'#!/usr/bin/env bash\necho "$@" >> "{tmp_path}/uvx-args"\n'
-        f'shift 3\nexec "{cyclonedx}" "$@"\n',
+        "while [[ $1 != cyclonedx-py ]]; do shift; done\nshift\n"
+        f'exec "{cyclonedx}" "$@"\n',
         encoding="utf-8",
     )
     uvx.chmod(0o755)
@@ -805,7 +812,9 @@ def test_sbom_of_the_runtime_dependencies(
     timestamp = datetime.fromisoformat(document["metadata"]["timestamp"])
     assert timestamp.timestamp() == commit_time
     (args,) = (tmp_path / "uvx-args").read_text().splitlines()
-    assert args.startswith("--from cyclonedx-bom==8.0.1 cyclonedx-py environment ")
+    assert args.startswith(
+        f"--python 3.14 --from {cyclonedx_bom_pin()} cyclonedx-py environment "
+    )
     assert args.endswith(
         " --pyproject pyproject.toml --mc-type library --output-reproducible"
         " --output-file sbom/demo.cdx.json"

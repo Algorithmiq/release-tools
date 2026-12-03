@@ -116,9 +116,7 @@ def test_pr_checks_stub_also_runs_in_a_merge_queue() -> None:
     # no `if`: a skipped caller reports "PR checks" only, never "PR checks / PR title".
     stub = load(STUBS / "pr-checks.yml")
     assert stub[True] == {
-        "pull_request_target": {
-            "types": ["opened", "edited", "reopened", "synchronize"]
-        },
+        "pull_request": {"types": ["opened", "edited", "reopened", "synchronize"]},
         "merge_group": None,
     }
     (job,) = stub["jobs"].values()

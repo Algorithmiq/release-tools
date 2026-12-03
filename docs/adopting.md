@@ -111,6 +111,12 @@ jobs:
       private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
 ```
 
+The backport stub stays on `pull_request_target`: it needs the release bot's key, which
+`pull_request` doesn't get for a pull request from a fork. In a public repository, GitHub
+blocks `pull_request_target` unless an Actions policy of the organisation allows it
+([One-time organisation setup](organisation-setup.md), step 6); without one, the run fails
+to start.
+
 ## `.github/workflows/pr-checks.yml`
 
 ```yaml
@@ -118,7 +124,7 @@ jobs:
 name: PR checks
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
   merge_group:
 
@@ -135,6 +141,13 @@ jobs:
 The checks report as **PR checks / PR title** and **PR checks / Migration notes** (a
 called workflow's jobs are named `<caller job name> / <job name>`). Those are the names to
 require in the rulesets.
+
+The stub runs on `pull_request`, not `pull_request_target`: GitHub blocks
+`pull_request_target` in a public repository unless an Actions policy of the organisation
+allows it, and the checks are meant to be required, so they would never report. The
+reusable workflow never checks out the pull request's code: it reads its title, labels and
+description, which the read-only token of `pull_request` allows, for a pull request from a
+fork too.
 
 The `merge_group` trigger is for repositories with a
 [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue):
@@ -374,8 +387,7 @@ fails the `sbom` job, so the release stops before its draft exists.
 `licenses.yml` runs the same two actions on the pull requests that change
 `pyproject.toml` or `uv.lock`, so that a license outside the policy shows up when the
 dependency is added rather than at release time. It runs on `pull_request`, with the PR's
-own code and a read-only token; unlike `pr-checks.yml`, which runs on
-`pull_request_target` and must never read the PR's files.
+own code and a read-only token.
 
 ```yaml
 # Licenses: see https://github.com/Algorithmiq/release-tools#readme

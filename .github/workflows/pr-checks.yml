@@ -1,7 +1,8 @@
 # Reusable workflow: checks PR titles and migration notes, as described in
 # docs/process.md. Called from a repository's .github/workflows/pr-checks.yml stub on
-# pull_request_target (opened, edited, reopened, synchronize) and merge_group; see
-# docs/adopting.md. It never checks out the PR's code.
+# pull_request (opened, edited, reopened, synchronize) and merge_group; see
+# docs/adopting.md. It never checks out the PR's code, so the read-only token of
+# pull_request is enough, for a PR from a fork too.
 #
 # The checks report as "<caller job name> / PR title" and "<caller job name> / Migration
 # notes"; require those names in the rulesets.

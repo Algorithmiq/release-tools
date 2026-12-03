@@ -73,8 +73,9 @@
 - **Check names.** The PR checks report as `PR checks / PR title` and
   `PR checks / Migration notes`. A repository that required the contexts `PR title` and
   `Migration notes` of its own copy must switch its rulesets to the new names right after
-  merging the stub: `pull_request_target` runs the workflow file of `main`, so the PR
-  adding the stub still reports the old names, and every later PR the new ones.
+  merging the stub: the checks run from each pull request's own workflow file
+  (`pull_request`), so a pull request whose branch doesn't have the stub yet still reports
+  the old names until it is updated, and every other one the new names.
 - **Merge queue: the PR checks don't run again.** On `merge_group` both checks pass
   without checking, because the PR passed them before it was queued. A title or
   description edited while the PR is in the queue is checked by the PR's own re-run (the

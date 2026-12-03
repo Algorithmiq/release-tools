@@ -69,3 +69,13 @@ An organisation owner does this once. The commands need `gh` with the `admin:org
 
    The workflows assume the roles with GitHub's OIDC token, so the roles' trust policies
    must accept the adopting repositories (for example `repo:Algorithmiq/*`).
+6. **Public repositories: allow `pull_request_target`.** GitHub blocks
+   `pull_request_target` in a public repository that has no Actions event policy of its
+   own ([docs](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)),
+   and the backport stub runs on it: its run fails to start. An organisation owner creates
+   an Actions policy (organisation settings, **Actions → Policies**), with enforcement
+   **Active**, the public repositories that adopt the process as targets, and a
+   **Restrict events** rule that allows every event: the rule lists the events that may
+   run, so listing only `pull_request_target` would block the others. A repository that
+   becomes public is added to its targets. The PR checks stub runs on `pull_request` and
+   doesn't need it.

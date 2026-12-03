@@ -126,9 +126,9 @@ which retargets the open PRs; everyone then updates their clones.
    ([One-time organisation setup](organisation-setup.md), step 5) and the roles' trust
    policies cover every repository. The first pre-release is published straight away.
 8. **After the stubs are on `main`: require the PR checks on `main` and let the bot
-   bypass the rulesets of `main`.** `pull_request_target` runs the workflow file of the
-   base branch, so the checks never report until the stub is on `main`; requiring them
-   earlier blocks every PR, including the one adding them. The bypass lets the bot merge
+   bypass the rulesets of `main`.** The checks run from each pull request's own workflow
+   file (`pull_request`), so a pull request reports them only once its branch has the stub;
+   requiring them earlier blocks every other PR. The bypass lets the bot merge
    its changelog PR at once, without a review or the PR checks (see
    [Caveats](caveats.md)); without it, each changelog PR waits for a maintainer's
    approval.

@@ -28,6 +28,7 @@ COMMANDS = [
     "start",
     "plan",
     "backport-targets",
+    "backport-description",
     "tag",
     "set-version",
     "sync-changelog",

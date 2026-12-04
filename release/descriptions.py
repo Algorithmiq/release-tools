@@ -27,7 +27,10 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
+
+from release.actions import fail, output_text
 
 # The context of git-cliff, as parsed from JSON: a list of releases with their commits.
 Context = list[dict[str, Any]]
@@ -36,6 +39,12 @@ Context = list[dict[str, Any]]
 # the same suffix of the commit message into the link to the PR.
 PR_SUFFIX = re.compile(r"\(#(\d+)\)\s*$")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# The checklist item of the PR template (docs/adopting.md) that asks for the backport
+# label, ticked or not: on the backport PR itself it has nothing left to ask.
+BACKPORT_ITEM = re.compile(
+    r"^[ \t]*[-*+][ \t]+\[[ xX]\][^\n]*\bbackport\b`?[ \t]+label\b[^\n]*(?:\n|\Z)",
+    re.MULTILINE | re.IGNORECASE,
+)
 # GraphQL aliases are bounded by the node limit of the API, far above this.
 BATCH_SIZE = 100
 
@@ -169,3 +178,25 @@ def pr_descriptions(context: Context) -> Context:
 def filter_context() -> None:
     """Read git-cliff's context on standard input, write it with descriptions."""
     json.dump(pr_descriptions(json.load(sys.stdin.buffer)), sys.stdout)
+
+
+def backport_description(description: str) -> str:
+    """Return the DESCRIPTION of a PR without the checklist item for the backport label.
+
+    The backport PR carries the rest, and its Migration section above all.
+    """
+    return BACKPORT_ITEM.sub("", description)
+
+
+def backport_description_of_event() -> None:
+    """Output the description of the event's PR, in $GITHUB_EVENT_PATH, for a backport.
+
+    The description is read from the event's file and written as the step output
+    `description`: it never passes through a script, where it could run as code.
+    """
+    if not (path := os.environ.get("GITHUB_EVENT_PATH")):
+        fail("GITHUB_EVENT_PATH is not set: run backport-description in a workflow.")
+    event = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(pull_request := event.get("pull_request"), dict):
+        fail("The event in GITHUB_EVENT_PATH is not about a pull request.")
+    output_text("description", backport_description(pull_request.get("body") or ""))

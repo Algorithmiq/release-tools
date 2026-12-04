@@ -903,6 +903,14 @@ def test_presets_leave_ignore_packages_to_the_repository() -> None:
         assert "Apache-2.0" in policy["allow"]
 
 
+def test_open_source_preset_allows_mit_0_and_unambiguous_free_text_names() -> None:
+    policy = yaml.safe_load((PRESETS / "open-source.yaml").read_text(encoding="utf-8"))
+    for name in ("MIT-0", "Apache 2.0", "Apache License, Version 2.0", "MIT License"):
+        assert name in policy["allow"]
+    # "BSD" alone may be 2-, 3- or 4-clause: a reviewed exception, never the preset.
+    assert "BSD" not in policy["allow"]
+
+
 def test_open_source_preset_allows_apache_with_the_llvm_exception() -> None:
     policy = yaml.safe_load((PRESETS / "open-source.yaml").read_text(encoding="utf-8"))
     assert "Apache-2.0 WITH LLVM-exception" in policy["allow"]
@@ -932,6 +940,8 @@ def check_env(**extra: str) -> dict[str, str]:
         "POLICY": "open-source",
         "IGNORE": "",
         "IGNORE_FILE": "",
+        "INTERNAL_INDEX": "",
+        "INTERNAL_PACKAGES": str(ROOT / "actions/license-check/internal_packages.py"),
         "PRESETS": str(PRESETS),
     } | extra
 
@@ -1068,6 +1078,135 @@ def test_license_check_keeps_ignores_in_the_repository_policy(
     )
 
 
+INTERNAL_PYPROJECT = """\
+[project]
+name = "demo"
+version = "1.0.0"
+
+[[tool.uv.index]]
+name = "internal"
+url = "https://pkgs.example.com/simple/"
+explicit = {explicit}
+
+[tool.uv.sources]
+internal-tools = {{ index = "internal" }}
+"""
+
+INTERNAL_LOCK = """\
+version = 1
+
+[[package]]
+name = "demo"
+version = "1.0.0"
+source = { editable = "." }
+
+[[package]]
+name = "internal-tools"
+version = "2.0"
+source = { registry = "https://pkgs.example.com/simple" }
+
+[[package]]
+name = "numpy"
+version = "2.0"
+source = { registry = "https://pypi.org/simple" }
+"""
+
+
+def internal_project(work: Path, *, explicit: bool = True) -> None:
+    """Write a uv project in WORK whose internal-tools comes from an internal index."""
+    pyproject = INTERNAL_PYPROJECT.format(explicit=str(explicit).lower())
+    (work / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (work / "uv.lock").write_text(INTERNAL_LOCK, encoding="utf-8")
+    (work / "sbom/demo-core.cdx.json").write_text(
+        cyclonedx(
+            ("Internal_Tools", "LicenseRef-Proprietary"), ("numpy", "BSD-3-Clause")
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_license_check_passes_the_packages_of_the_internal_index(
+    sboms: Path, grant_bin_dir: Path, tmp_path: Path
+) -> None:
+    internal_project(sboms)
+    env = check_env(IGNORE="block2: a reason", INTERNAL_INDEX="internal")
+    result = run_action("license-check", env, grant_bin_dir, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    policy = yaml.safe_load((tmp_path / "grant-policy.yaml").read_text())
+    # As the SBOM names it: grant matches the name as it is. numpy is public.
+    assert policy["ignore-packages"] == ["block2", "Internal_Tools"]
+    assert (
+        "Ignoring Internal_Tools: internal package, from the index internal"
+        in result.stdout
+    )
+
+
+def test_license_check_warns_of_an_internal_index_without_packages(
+    sboms: Path, grant_bin_dir: Path, tmp_path: Path
+) -> None:
+    internal_project(sboms)
+    lock = INTERNAL_LOCK.replace(
+        "https://pkgs.example.com/simple", "https://pypi.org/simple"
+    )
+    (sboms / "uv.lock").write_text(lock, encoding="utf-8")
+    env = check_env(INTERNAL_INDEX="internal")
+    result = run_action("license-check", env, grant_bin_dir, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::warning::uv.lock takes no package from the index 'internal'" in (
+        result.stderr
+    )
+    assert "ignore-packages" not in yaml.safe_load(
+        (tmp_path / "grant-policy.yaml").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    ("case", "error"),
+    [
+        (
+            {"index": "internal", "explicit": False},
+            "::error::The index 'internal' of pyproject.toml is not explicit",
+        ),
+        (
+            {"index": "codeartifact"},
+            "::error::pyproject.toml has no [[tool.uv.index]] named 'codeartifact'.",
+        ),
+        (
+            {"index": "internal", "lock": False},
+            "::error::internal-index needs uv.lock in the working directory.",
+        ),
+    ],
+)
+def test_license_check_refuses_an_internal_index(
+    sboms: Path,
+    grant_bin_dir: Path,
+    tmp_path: Path,
+    case: dict[str, str | bool],
+    error: str,
+) -> None:
+    internal_project(sboms, explicit=bool(case.get("explicit", True)))
+    if not case.get("lock", True):
+        (sboms / "uv.lock").unlink()
+    env = check_env(INTERNAL_INDEX=str(case["index"]))
+    result = run_action("license-check", env, grant_bin_dir, tmp_path)
+    assert result.returncode == 1
+    assert error in result.stderr
+    assert not (tmp_path / "grant-args").exists()
+
+
+def test_license_check_keeps_the_internal_index_out_of_the_repository_policy(
+    sboms: Path, grant_bin_dir: Path, tmp_path: Path
+) -> None:
+    (sboms / ".grant.yaml").write_text("allow: [MIT]\n", encoding="utf-8")
+    env = check_env(POLICY=".grant.yaml", INTERNAL_INDEX="internal")
+    result = run_action("license-check", env, grant_bin_dir, tmp_path)
+    assert result.returncode == 1
+    assert (
+        "::error::internal-index only goes with a preset: list its packages in"
+        " .grant.yaml." in result.stdout
+    )
+
+
 def cyclonedx(*components: tuple[str, str]) -> str:
     """Return a CycloneDX SBOM of demo with COMPONENTS (name, SPDX identifier).
 
@@ -1163,3 +1302,31 @@ def test_license_check_with_grant_on_or_and_and(
     (sboms / "sbom/demo-viz.cdx.json").write_text(cyclonedx(), encoding="utf-8")
     result = run_action("license-check", check_env(), bin_dir, tmp_path)
     assert result.returncode == returncode, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(shutil.which("grant") is None, reason="grant is not installed")
+@pytest.mark.parametrize(
+    ("license_", "passes"),
+    [
+        ({"id": "MIT-0"}, True),
+        ({"name": "Apache 2.0"}, True),
+        ({"name": "Apache Software License"}, True),
+        # Free-text names match as they are written.
+        ({"name": "apache 2.0"}, False),
+        ({"name": "BSD"}, False),
+    ],
+)
+def test_license_check_with_grant_matches_free_text_names(
+    sboms: Path,
+    bin_dir: Path,
+    tmp_path: Path,
+    license_: dict[str, str],
+    *,
+    passes: bool,
+) -> None:
+    bom = json.loads(cyclonedx(("qdldl", "Apache-2.0")))
+    bom["components"][0]["licenses"] = [{"license": license_}]
+    for sbom in (sboms / "sbom").iterdir():
+        sbom.write_text(json.dumps(bom), encoding="utf-8")
+    result = run_action("license-check", check_env(), bin_dir, tmp_path)
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr

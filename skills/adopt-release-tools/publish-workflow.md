@@ -17,7 +17,9 @@ Read with `SKILL.md`, phase 3. `$rt` is the clone of release-tools at `$tag`.
 - the job's **license check** must pass before the PR merges: run the two actions'
   commands locally, or let the PR run `licenses.yml`, which the PR adds too. Each package
   it denies is a question for the admin, never an `ignore-packages` entry written without
-  the admin's reason;
+  the admin's reason. Packages from the organisation's private index pass with
+  `internal-index` (see `$rt/docs/adopting.md`, "License check") when `pyproject.toml`
+  declares that index with `explicit = true`; otherwise ask the admin;
 - it runs for every release tag the release bot pushes: alphas, betas, release candidates and
   finals.
 

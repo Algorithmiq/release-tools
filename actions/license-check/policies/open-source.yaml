@@ -21,6 +21,8 @@ allow:
   - CC0-1.0
   - ISC
   - MIT
+  # MIT without its attribution clause: more permissive than MIT.
+  - MIT-0
   - MIT-CMU
   - PSF-2.0
   - Python-2.0
@@ -33,6 +35,14 @@ allow:
   - LGPL-3.0-only
   - LGPL-3.0-or-later
   - MPL-2.0
+  # Free-text names that some packages declare instead of an SPDX identifier, matched as
+  # they are written. Only names that point to one license: "BSD" alone doesn't (2-, 3-
+  # or 4-clause), so a package that declares it goes into ignore-packages once reviewed.
+  - Apache 2.0
+  - Apache License 2.0
+  - "Apache License, Version 2.0"
+  - Apache Software License
+  - MIT License
   # Trove classifiers, for packages that declare no SPDX identifier
   - "License :: OSI Approved :: Apache Software License"
   - "License :: OSI Approved :: BSD License"

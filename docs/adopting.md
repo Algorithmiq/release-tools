@@ -374,6 +374,34 @@ fails the `sbom` job, so the release stops before its draft exists.
 
   `ignore-packages-file` reads more of them from a file in the repository, in the same
   format, so that the publish workflow and `licenses.yml` share one list.
+- **`internal-index`:** the name of the index in `pyproject.toml` that serves the
+  organisation's own packages, such as a CodeArtifact repository. The packages that
+  `uv.lock` takes from it pass whatever their license, with no `ignore-packages` entry
+  for each. The index must be explicit, so that uv takes from it only the packages that
+  `[tool.uv.sources]` assigns to it, never a public one:
+
+  ```toml
+  [[tool.uv.index]]
+  name = "codeartifact"
+  url = "<the PyPI endpoint of the CodeArtifact repository>/simple/"
+  explicit = true
+
+  [tool.uv.sources]
+  internal-package = { index = "codeartifact" }
+  ```
+
+  ```yaml
+  - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+    with:
+      internal-index: codeartifact
+  ```
+
+  It reads `pyproject.toml` and `uv.lock` in the working directory with `python3`
+  3.11 or newer, which the GitHub-hosted runners have.
+- **Free-text license names**, which some packages declare instead of an SPDX
+  identifier, are matched as they are written. The preset allows the ones that name a
+  single license, such as "Apache 2.0" and "MIT License"; "BSD" alone may be 2-, 3- or
+  4-clause, so a package declaring it goes into `ignore-packages` once reviewed.
 - **`sboms`:** the SBOMs to check, one glob per line (default `sbom/*.cdx.json`).
 - **An `OR` expression** passes if one alternative is allowed, so a package offering
   `LGPL-3.0-only OR GPL-3.0-only` passes: the project takes the allowed option. Several

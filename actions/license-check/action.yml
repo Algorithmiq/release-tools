@@ -29,6 +29,15 @@ inputs:
       lines starting with # are comments), for exceptions shared by several workflows.
     required: false
     default: ""
+  internal-index:
+    description: >-
+      The name of an index in pyproject.toml's [[tool.uv.index]] that serves only the
+      organisation's own packages, e.g. codeartifact. It must be explicit = true. The
+      packages that uv.lock takes from it pass, as internal packages, whatever their
+      license. Reads pyproject.toml and uv.lock in the working directory, with python3
+      3.11 or newer. Only with a preset.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -61,6 +70,9 @@ runs:
         POLICY: ${{ inputs.policy }}
         IGNORE: ${{ inputs.ignore-packages }}
         IGNORE_FILE: ${{ inputs.ignore-packages-file }}
+        INTERNAL_INDEX: ${{ inputs.internal-index }}
+        # The script that lists the packages from the internal index.
+        INTERNAL_PACKAGES: ${{ github.action_path }}/internal_packages.py
         # This action's own copy of the repository, at the ref the caller pinned.
         PRESETS: ${{ github.action_path }}/policies
       run: |
@@ -97,6 +109,10 @@ runs:
             echo "::error::ignore-packages only goes with a preset: list them in $POLICY."
             exit 1
           fi
+          if [[ -n "$INTERNAL_INDEX" ]]; then
+            echo "::error::internal-index only goes with a preset: list its packages in $POLICY."
+            exit 1
+          fi
           config="$POLICY"
         else
           preset="$PRESETS/$POLICY.yaml"
@@ -129,6 +145,14 @@ runs:
             ignored+=("$name")
             echo "Ignoring $name: $reason"
           done <<< "$IGNORE"
+          if [[ -n "$INTERNAL_INDEX" ]]; then
+            internal=$(python3 "$INTERNAL_PACKAGES" "$INTERNAL_INDEX" "${sboms[@]}")
+            while IFS= read -r name; do
+              [[ -n "$name" ]] || continue
+              ignored+=("$name")
+              echo "Ignoring $name: internal package, from the index $INTERNAL_INDEX"
+            done <<< "$internal"
+          fi
           if [[ ${#ignored[@]} -gt 0 ]]; then
             printf '\nignore-packages:\n' >> "$config"
             printf '  - "%s"\n' "${ignored[@]}" >> "$config"

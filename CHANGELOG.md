@@ -2,6 +2,42 @@
 
 All notable changes to this project are listed here.
 
+## 1.7.0 (2026-12-04)
+
+### Features
+
+- **license-check:** Allow MIT-0 and free-text license names, pass internal packages ([#142](https://github.com/Algorithmiq/release-tools/pull/142))
+
+### Fixes
+
+- **pr-checks:** Report the PR checks in a merge queue ([#105](https://github.com/Algorithmiq/release-tools/pull/105))
+
+  Only repositories with a merge queue on their default branch are affected; nothing changes without one.
+
+  To use a merge queue with the PR checks required, add `merge_group:` under `on:` in `.github/workflows/pr-checks.yml` (see the stub in `docs/adopting.md`) and pin the release of release-tools that contains this change in that stub: the reusable workflow of an older pin fails the title check on `merge_group`.
+
+  ```yaml
+  on:
+    pull_request_target:
+      types: [opened, edited, reopened, synchronize]
+    merge_group:
+  ```
+
+- **draft-release:** Make the draft step safe to re-run after a failed upload ([#116](https://github.com/Algorithmiq/release-tools/pull/116))
+- **release:** Merge the changelog PR when main has a merge queue ([#115](https://github.com/Algorithmiq/release-tools/pull/115))
+- **license-check:** Allow Apache-2.0 WITH LLVM-exception in the open-source preset ([#114](https://github.com/Algorithmiq/release-tools/pull/114))
+- **changelog:** Leave out Migration sections that say there is nothing to migrate ([#122](https://github.com/Algorithmiq/release-tools/pull/122))
+
+  Delete the `## Migration` section from any open PR where it only says there is nothing to migrate ("None", "N/A", "None needed: …"). The "PR checks / Migration notes" check of this release fails such a PR the next time it runs, which is when the PR is edited or pushed to. A real note that starts with one of those words ("None of the inputs change, but …") has to start with what users must change instead.
+
+- **publish-release:** Wait for GitHub to list a draft created a moment ago ([#126](https://github.com/Algorithmiq/release-tools/pull/126))
+- **sbom:** Write the SBOM on Python 3.14, which has lxml's wheels ([#132](https://github.com/Algorithmiq/release-tools/pull/132))
+- **pr-checks:** Run the PR checks stub on pull_request ([#139](https://github.com/Algorithmiq/release-tools/pull/139))
+
+  - **Public repositories:** change the trigger of `.github/workflows/pr-checks.yml` from `pull_request_target` to `pull_request` (same `types`, and keep `merge_group`), and ask an organisation owner to add the repository to the Actions policy that allows `pull_request_target`, which the backport stub needs. Private and internal repositories aren't blocked: their stubs can stay as they are.
+
+- **backport:** Leave the backport checklist item out of backport PRs ([#141](https://github.com/Algorithmiq/release-tools/pull/141))
+
 ## 1.6.4 (2026-11-30)
 
 ### Fixes

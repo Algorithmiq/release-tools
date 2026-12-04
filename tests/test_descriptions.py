@@ -24,7 +24,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from conftest import ROOT
 
-from release.descriptions import BATCH_SIZE, pr_descriptions
+from release.cli import main
+from release.descriptions import BATCH_SIZE, backport_description, pr_descriptions
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -216,3 +217,108 @@ def test_the_command_filters_the_context(github: FakeGitHub) -> None:
         "feat: add x (#12)\n\nWith é and 💥"
     ]
     assert result.stderr == ""
+
+
+# backport-description
+
+TEMPLATE_BODY = (
+    "## Summary\r\n\r\nFix x.\r\n\r\n## Migration\r\n\r\nCall y.\r\n\r\n"
+    "## Checklist\r\n\r\n"
+    "- [ ] Bug fix for the current release: add the `backport` label (or ask a"
+    " maintainer to)\r\n"
+    "- [x] `just lint` and `just test` pass\r\n"
+)
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        (
+            "- [ ] Bug fix for the current release: add the `backport` label (or ask a"
+            " maintainer to)\n"
+        ),
+        "- [x] Bug fix for the current release: add the `backport` label\n",
+        "  * [X] Needs the backport label\n",
+        "- [ ] Add the `backport` label",
+    ],
+)
+def test_backport_description_drops_the_backport_item(item: str) -> None:
+    body = f"## Checklist\n\n- [ ] Tests pass\n{item}"
+    assert backport_description(body) == "## Checklist\n\n- [ ] Tests pass\n"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Backport this to 0.4 with the `backport` label.\n",
+        "- Adds the `backport` label to the docs\n",
+        "- [ ] Backport the docs as well\n",
+    ],
+)
+def test_backport_description_keeps_the_rest(body: str) -> None:
+    assert backport_description(body) == body
+
+
+def test_backport_description_of_the_event(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"body": TEMPLATE_BODY}}), "utf-8")
+    outputs = tmp_path / "outputs"
+    outputs.write_text("earlier=value\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
+    main(["backport-description"])
+    expected = TEMPLATE_BODY.replace(
+        "- [ ] Bug fix for the current release: add the `backport` label (or ask a"
+        " maintainer to)\r\n",
+        "",
+    )
+    assert "Bug fix" not in expected
+    assert capsys.readouterr().out == expected + "\n"
+    # Bytes: reading text would turn the description's \r\n into \n.
+    text = outputs.read_bytes().decode("utf-8")
+    first, delimiter_line, *_ = text.split("\n", 2)
+    assert first == "earlier=value"
+    key, delimiter = delimiter_line.split("<<")
+    assert key == "description"
+    assert text == f"earlier=value\ndescription<<{delimiter}\n{expected}\n{delimiter}\n"
+
+
+def test_backport_description_of_a_pr_without_one(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"body": None}}), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    main(["backport-description"])
+    assert capsys.readouterr().out == "\n"
+
+
+@pytest.mark.parametrize(
+    ("event", "error"),
+    [
+        (None, "::error::GITHUB_EVENT_PATH is not set"),
+        ({"push": {}}, "::error::The event in GITHUB_EVENT_PATH is not about a pull"),
+    ],
+)
+def test_backport_description_refuses(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    event: dict | None,
+    error: str,
+) -> None:
+    if event is None:
+        monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    else:
+        path = tmp_path / "event.json"
+        path.write_text(json.dumps(event), encoding="utf-8")
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+    with pytest.raises(SystemExit) as exit_info:
+        main(["backport-description"])
+    assert exit_info.value.code == 1
+    assert error in capsys.readouterr().err

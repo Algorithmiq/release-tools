@@ -76,6 +76,10 @@ jobs:
         run: |
           echo "::error::No release/* branch found"
           exit 1
+      # The original description, without the checklist item that asks for the backport
+      # label. It is read from the event's file, never through a script.
+      - id: description
+        run: python3 "$RELEASE_TOOLS/release" backport-description
 
       - name: Open backport PRs
         uses: korthout/backport-action@v5.0.0
@@ -91,7 +95,7 @@ jobs:
           pull_description: |-
             Backport of #${pull_number} to `${target_branch}`.
 
-            ${pull_description}
+            ${{ steps.description.outputs.description }}
           # On conflicts, open a draft PR with the conflict committed.
           experimental: >
             {"conflict_resolution": "draft_commit_conflicts"}

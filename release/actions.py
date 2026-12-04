@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -45,3 +46,17 @@ def output(**values: str) -> None:
     if path := os.environ.get("GITHUB_OUTPUT"):
         with Path(path).open("a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+
+
+def output_text(key: str, value: str) -> None:
+    """Print VALUE, which may have line breaks, and append it to $GITHUB_OUTPUT as KEY.
+
+    The output is written between delimiters, as GitHub documents for multiline values,
+    with a random delimiter that VALUE doesn't contain.
+    """
+    print(value)  # noqa: T201 - the output is part of the CLI
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        while (delimiter := f"EOF_{secrets.token_hex(16)}") in value:
+            pass
+        with Path(path).open("a", encoding="utf-8") as f:
+            f.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")

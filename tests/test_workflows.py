@@ -175,11 +175,19 @@ def test_suggestion_is_only_for_fixes_merged_into_the_default_branch() -> None:
 
 def test_backport_pr_carries_the_description_of_the_original() -> None:
     # The changelog of the release line takes the migration notes from the description
-    # of the backport PR that was squash-merged there.
+    # of the backport PR that was squash-merged there, without the checklist item that
+    # asks for the backport label.
     steps = load("backport.yml")["jobs"]["backport"]["steps"]
-    (step,) = [s for s in steps if s.get("uses", "").startswith("korthout/")]
-    assert step["with"]["pull_description"] == (
-        "Backport of #${pull_number} to `${target_branch}`.\n\n${pull_description}"
+    ids = [s.get("id") for s in steps]
+    (index,) = [
+        i for i, s in enumerate(steps) if s.get("uses", "").startswith("korthout/")
+    ]
+    description = steps[ids.index("description")]
+    assert ids.index("description") < index
+    assert description["run"] == 'python3 "$RELEASE_TOOLS/release" backport-description'
+    assert steps[index]["with"]["pull_description"] == (
+        "Backport of #${pull_number} to `${target_branch}`.\n\n"
+        "${{ steps.description.outputs.description }}"
     )
 
 

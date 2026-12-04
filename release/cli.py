@@ -37,9 +37,11 @@ environment:
   VERSION_FILES    files that hold the version number, space-separated: plain files
                    (e.g. VERSION) are overwritten, *.toml files get their [project]
                    version updated; empty if the version comes from the git tag
-  GITHUB_OUTPUT    where start, plan, backport-targets, tag, develop and
-                   tag-development append their outputs, as in a GitHub Actions
-                   step (they are printed as well)
+  GITHUB_OUTPUT    where start, plan, backport-targets, backport-description, tag,
+                   develop and tag-development append their outputs, as in a GitHub
+                   Actions step (they are printed as well)
+  GITHUB_EVENT_PATH  the event whose PR backport-description reads (set by GitHub
+                   Actions)
   GITHUB_REF_NAME  the release branch, for plan (default: the checked-out branch)
   RUNNER_TEMP      where release-pr writes the PR body (default: a temporary directory)
   GH_TOKEN         the token gh uses in release-pr and pr-descriptions
@@ -49,6 +51,8 @@ ENVIRONMENT = {
     "VERSION_FILES": "files that hold the version number, space-separated (see --help)",
     "GITHUB_OUTPUT": "where outputs are appended (they are printed as well)",
     "GITHUB_REF_NAME": "the release branch (default: the checked-out branch)",
+    "GITHUB_EVENT_PATH": "the event of the workflow run, a pull request's (set by\n"
+    "GitHub Actions)",
     "RUNNER_TEMP": "where the PR body is written (default: a temporary directory)",
     "GH_TOKEN": "the token gh uses: it needs to read pull requests",
     "GITHUB_REPOSITORY": "the repository whose PRs to read, owner/name (set by GitHub\n"
@@ -131,6 +135,19 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     targets.set_defaults(handler=lambda _: output(**workflow.backport_targets()))
+
+    backport_description = sub.add_parser(
+        "backport-description",
+        help="output the description of the event's PR for its backport PRs",
+        description="Output the description of the pull request of the event, as the"
+        " step output `description`, without the checklist item that asks for the"
+        " `backport` label: on a backport PR it has nothing left to ask.",
+        epilog=epilog("GITHUB_EVENT_PATH", "GITHUB_OUTPUT"),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    backport_description.set_defaults(
+        handler=lambda _: descriptions.backport_description_of_event()
+    )
 
     tag = sub.add_parser(
         "tag",

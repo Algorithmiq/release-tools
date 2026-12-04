@@ -23,7 +23,8 @@
     release that is published.
   - A backport PR's description starts with "Backport of #N to `release/X.Y`." and
     continues with the description of the original, so a backported entry keeps its
-    Migration section.
+    Migration section. Only the checklist item that asks for the `backport` label is
+    left out.
   - Local previews (`just changelog`) and runs without `GITHUB_REPOSITORY` read the
     commit bodies, as before.
   - A `BREAKING CHANGE:` footer that is only in the commit body no longer counts: mark

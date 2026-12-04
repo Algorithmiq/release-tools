@@ -52,6 +52,8 @@ isort.required-imports = ["from __future__ import annotations"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D103", "INP001", "PLR2004", "S101", "S603", "S607"]
 "scripts/**" = ["INP001", "S603", "S607", "T201"]
+# The scripts of the composite actions, run by path: no package, and they print.
+"actions/**" = ["INP001", "T201"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

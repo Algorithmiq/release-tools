@@ -14,8 +14,6 @@
 
 """What the release workflow does at each step: start, plan, backport targets."""
 
-from __future__ import annotations
-
 import os
 
 from release.actions import fail

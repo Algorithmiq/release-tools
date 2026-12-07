@@ -20,8 +20,6 @@ shellcheck here, and run in bash as the runner runs them, with a stand-in for gh
 the one taiki-e/install-action installs.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -29,16 +27,12 @@ import shutil
 import stat
 import subprocess
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
-from conftest import ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import FakeGitHub, Repo
+from conftest import ROOT, FakeGitHub, Repo
 
 ACTIONS = sorted((ROOT / "actions").glob("*/action.yml"))
 

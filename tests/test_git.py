@@ -14,17 +14,12 @@
 
 """Tests of release/git.py: the one helper that runs git, git cliff and gh."""
 
-from __future__ import annotations
-
 import subprocess
-from typing import TYPE_CHECKING
 
 import pytest
+from conftest import Repo
 
 from release.git import git, run
-
-if TYPE_CHECKING:
-    from conftest import Repo
 
 
 def test_git_strips_its_output_and_run_keeps_it(repo: Repo) -> None:

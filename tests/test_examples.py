@@ -19,8 +19,6 @@ verbatim, and .github/workflows/self-*.yml are the same files calling the local
 reusable workflows.
 """
 
-from __future__ import annotations
-
 import re
 import shutil
 import subprocess

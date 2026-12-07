@@ -26,8 +26,6 @@ A name that is fine to publish goes on its own line in .git/info/allowed-names, 
 never committed.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re

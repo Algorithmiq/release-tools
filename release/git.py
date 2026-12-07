@@ -14,8 +14,6 @@
 
 """Run commands (git, git cliff, gh) in the current directory."""
 
-from __future__ import annotations
-
 import subprocess
 
 

@@ -14,22 +14,15 @@
 
 """Tests of scripts/check_internal_names.py, run with a stand-in for gh."""
 
-from __future__ import annotations
-
 import json
 import os
 import stat
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
-from conftest import ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import Repo
+from conftest import ROOT, Repo
 
 SCRIPT = ROOT / "scripts" / "check_internal_names.py"
 REPOSITORIES = [

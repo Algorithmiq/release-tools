@@ -18,25 +18,18 @@ git-cliff comes from the dev dependency group, pinned to the version the workflo
 and actions install.
 """
 
-from __future__ import annotations
-
 import json
 import re
 import shutil
 import subprocess
 import textwrap
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, FakeGitHub, Repo
 
 from release.changelog import CHANGELOG_SECTION
 from release.descriptions import pr_descriptions
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import FakeGitHub, Repo
 
 GIT_CLIFF_VERSION = "2.14.2"
 

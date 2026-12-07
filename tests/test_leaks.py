@@ -20,8 +20,6 @@ names. The names of the organisation's non-public repositories, which only membe
 list, are checked before each push by scripts/check_internal_names.py.
 """
 
-from __future__ import annotations
-
 import re
 import subprocess
 

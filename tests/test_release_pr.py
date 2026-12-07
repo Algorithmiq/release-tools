@@ -14,21 +14,15 @@
 
 """Tests of the release-pr command, run in-process with a stand-in for gh."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
+from conftest import FakeGitHub, Repo
 
 from release.cli import main
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import FakeGitHub, Repo
 
 VERSION_FILES = "VERSION pyproject.toml"
 PYPROJECT = '[project]\nname = "demo"\nversion = "0.0.0"\n'

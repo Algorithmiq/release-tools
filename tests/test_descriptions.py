@@ -14,23 +14,17 @@
 
 """Tests of release/descriptions.py, with a fake GitHub API behind `gh`."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, FakeGitHub
 
 from release.cli import main
 from release.descriptions import BATCH_SIZE, backport_description, pr_descriptions
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import FakeGitHub
 
 SHA = "a" * 40
 WRAPPED_BODY = "## Migration\nwrapped\ntext"

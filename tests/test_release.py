@@ -17,21 +17,15 @@
 Run in-process against a scratch repository.
 """
 
-from __future__ import annotations
-
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
+from conftest import Repo
 
 from release import tagging, versions
 from release.actions import output
 from release.cli import main
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import Repo
 
 PYPROJECT = """\
 [build-system]

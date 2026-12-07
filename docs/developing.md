@@ -4,7 +4,12 @@
 just build    # uv sync: pytest, ruff, ty, prek, git-cliff, cyclonedx-py, shellcheck
 just lint     # every hook: ruff, ty, actionlint (+ shellcheck), workflow and action schemas
 just test     # the release package, cliff.toml, the actions, and that the examples match
+just test -n 0   # the same, serially: for a debugger (-s, --pdb) or readable output
 ```
+
+`just test` runs the tests in parallel (pytest-xdist: `-n auto` is in the addopts of
+`pyproject.toml`), about four times faster than serially; extra arguments go to pytest, and
+a later `-n` overrides the default.
 
 ruff and ty have one pin each, in `pyproject.toml` and `uv.lock`, which Dependabot's `uv`
 ecosystem bumps: `just fmt`, `just typecheck` and `just lint` all run those versions. The

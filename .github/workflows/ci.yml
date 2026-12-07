@@ -27,18 +27,34 @@ jobs:
       - name: Run the hooks
         run: just lint
 
+  # The package runs on the runner's own python3, which can be newer than .python-version:
+  # test on both. The 3.12 entry keeps the check name `test`, which rulesets may require.
   test:
-    name: test
+    name: ${{ matrix.python == '3.12' && 'test' || format('test (Python {0})', matrix.python) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
     steps:
+      # The full history and the tags: some tests read files at a release tag.
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: extractions/setup-just@v4.0.0
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
+          python-version: ${{ matrix.python }}
       - name: Install the tools
         run: just build
+      # The license-check tests that run the real grant fail instead of skipping without
+      # it: see REQUIRE_GRANT in tests/test_actions.py.
+      - name: Install grant
+        run: bash actions/license-check/install-grant.sh
       - name: Run the tests
+        env:
+          REQUIRE_GRANT: "1"
         run: just test
 
   docs:

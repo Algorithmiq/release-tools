@@ -59,6 +59,11 @@ def final_versions() -> list[Version]:
     return sorted(v for tag in all_tags() if (v := parse_final(tag)) is not None)
 
 
+def tagged_commit(tag: str) -> str:
+    """Return the commit that TAG points to, or "" if there is no such tag."""
+    return git("rev-parse", f"{tag}^{{commit}}") if tag in all_tags() else ""
+
+
 def name(series: Series) -> str:
     """Return SERIES as X.Y."""
     return f"{series[0]}.{series[1]}"

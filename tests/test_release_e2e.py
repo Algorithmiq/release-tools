@@ -16,9 +16,9 @@
 
 Each step runs the release package in a subprocess with the environment of the workflow
 step (GITHUB_OUTPUT, GITHUB_REF_NAME, VERSION_FILES, ...) against a clone with a local
-bare origin, with a stand-in for gh that finds no open PR. Merging a PR is simulated by
-a squash commit titled as GitHub titles it. Every action happens a minute after the
-previous one: git-cliff tells releases apart by their dates.
+bare origin, with a stand-in for gh that finds no open PR and merges nothing. Merging a
+PR is simulated by a squash commit titled as GitHub titles it. Every action happens a
+minute after the previous one: git-cliff tells releases apart by their dates.
 """
 
 import os
@@ -52,7 +52,8 @@ class Workflow:
         gh = self.bin_dir / "gh"
         gh.write_text(
             f'#!/usr/bin/env bash\necho "$*" >> "{tmp_path}/gh-calls"\n'
-            'if [[ "$1 $2" == "pr list" ]]; then echo "[]"; fi\n',
+            # Without --jq, the JSON of no PR; with changelog-pr's, what jq prints.
+            'if [[ "$1 $2" == "pr list" && "$*" != *--jq* ]]; then echo "[]"; fi\n',
             encoding="utf-8",
         )
         gh.chmod(0o755)
@@ -82,20 +83,23 @@ class Workflow:
         """Return the gh calls so far."""
         return (self.tmp_path / "gh-calls").read_text(encoding="utf-8").splitlines()
 
-    def step(self, *argv: str, ref_name: str) -> dict[str, str]:
-        """Run `release ARGV` on the ref REF_NAME and return the step's outputs."""
+    def step(self, *argv: str, ref_name: str, **extra: str) -> dict[str, str]:
+        """Run `release ARGV` on the ref REF_NAME and return the step's outputs.
+
+        EXTRA is more of the step's environment.
+        """
         self.tick()
         self.steps += 1
         outputs = self.tmp_path / f"output-{self.steps}"
         subprocess.run(
             [sys.executable, str(ROOT / "release"), *argv],
             cwd=self.repo.path,
-            env=self.env(GITHUB_OUTPUT=str(outputs), GITHUB_REF_NAME=ref_name),
+            env=self.env(GITHUB_OUTPUT=str(outputs), GITHUB_REF_NAME=ref_name, **extra),
             check=True,
             capture_output=True,
             text=True,
         )
-        if not outputs.exists():  # set-version and sync-changelog have no outputs
+        if not outputs.exists():  # set-version and changelog-pr have no outputs
             return {}
         lines = outputs.read_text(encoding="utf-8").splitlines()
         return dict(line.split("=", 1) for line in lines)
@@ -200,12 +204,24 @@ class Workflow:
         Return the development tag it pushed, if any.
         """
         self.checkout("main")
-        self.step("sync-changelog", tag, ref_name=tag)
-        self.step("develop", tag, ref_name=tag)
-        self.repo.git("add", "CHANGELOG.md", *VERSION_FILES.split())
-        if self.repo.git("diff", "--cached", "--name-only"):
+        before = len(self.gh_calls())
+        self.step(
+            "changelog-pr", tag, ref_name=tag, GITHUB_REPOSITORY="Algorithmiq/demo"
+        )
+        branch = f"changelog/{tag}"
+        calls = self.gh_calls()[before:]
+        if calls:
+            assert [call.split(" --", 1)[0] for call in calls] == [
+                "pr list",
+                "pr create",
+                f"pr merge {branch}",
+                f"api -X DELETE repos/Algorithmiq/demo/git/refs/heads/{branch}",
+            ]
+            # The merge with the bot's bypass: a squash commit of the branch on main.
             self.tick()
             self.changes += 1
+            self.checkout("main")
+            self.repo.git("checkout", f"origin/{branch}", "--", ".")
             self.repo.git(
                 "commit",
                 "--quiet",

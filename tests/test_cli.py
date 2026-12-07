@@ -35,6 +35,7 @@ COMMANDS = [
     "develop",
     "tag-development",
     "release-pr",
+    "changelog-pr",
 ]
 
 

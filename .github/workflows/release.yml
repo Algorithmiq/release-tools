@@ -251,66 +251,14 @@ jobs:
       - *checkout-release-tools
       - *exclude-release-tools
       - *bot-identity
+      # The changelog PR: release/changelog_pr.py builds changelog/$TAG from main, opens
+      # the PR and merges it with the bot's bypass of the main ruleset, or enables
+      # auto-merge; its comments say why each case is handled as it is.
       - name: Open the changelog PR and merge it
+        run: python3 "$RELEASE_TOOLS/release" changelog-pr "$TAG"
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          branch="changelog/$TAG"
-          git checkout -B "$branch"
-          # Only the release's own section: main keeps every release of every line.
-          python3 "$RELEASE_TOOLS/release" sync-changelog "$TAG"
-          # After X.Y.0, the version files on main say X.(Y+1).0.dev0.
-          development=$(python3 "$RELEASE_TOOLS/release" develop "$TAG")
-          development=${development#version=}
-          read -ra files <<< "$VERSION_FILES"
-          git add CHANGELOG.md ${files[@]+"${files[@]}"}
-          if git diff --cached --quiet; then
-            echo "main already has $TAG."
-            exit 0
-          fi
-          body="Adds the $TAG section of \`CHANGELOG.md\` to \`main\`."
-          if [ -n "$development" ] && [ ${#files[@]} -gt 0 ]; then
-            body+=" Sets the version files to $development: \`main\` develops the next release."
-          fi
-          git commit --quiet -m "chore: update changelog for $TAG"
-          git push --quiet --force origin "$branch"
-          # When the job is re-run while the PR is still open (to rebuild a conflicting
-          # one), the force-push above updated it, and creating it again would fail
-          # before the merge.
-          number=$(gh pr list --head "$branch" --base main --state open \
-            --json number --jq '.[0].number // empty')
-          if [ -z "$number" ]; then
-            gh pr create --head "$branch" --base main \
-              --title "chore: update changelog for $TAG" --body "$body"
-          fi
-          # The section was reviewed in the release PR: merge with the bot's bypass of the
-          # main ruleset, without waiting for a review or the PR checks. If the bypass is
-          # missing, auto-merge waits for them. Never pass --delete-branch: gh refuses it
-          # when main has a merge queue, even with --admin, and the merge would not
-          # happen at all. The next step reads main, not the branch, so after the
-          # merge the branch is deleted through the API. A repository that deletes head
-          # branches itself has done it already: GitHub answers 422 "Reference does not
-          # exist", which is fine. Any other failure only warns, as the merge succeeded.
-          # With --auto the merge comes later: there is nothing to delete yet, and the
-          # branch may stay, unless the repository deletes head branches itself.
-          if gh pr merge "$branch" --squash --admin; then
-            if ! output=$(gh api -X DELETE \
-              "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" 2>&1) \
-              && [[ $output != *"Reference does not exist"* ]]; then
-              echo "::warning::Merged the changelog PR, but could not delete $branch."
-              echo "$output"
-            fi
-          else
-            echo "::warning::Could not merge with the ruleset bypass; enabling auto-merge."
-            if ! gh pr merge "$branch" --squash --auto; then
-              # A green run would hide that main gets no development tag. After a merge
-              # by hand, re-running the job finds the section on main, skips this step's
-              # PR and goes on to tag the development.
-              echo "::error::Could not merge the changelog PR. Merge it by hand, then re-run this job."
-              exit 1
-            fi
-          fi
       # Final tags never reach main's history: without this tag, versions derived from
       # main (git describe, setuptools-scm, hatch-vcs, copier) stay below X.Y.0 until
       # the next alpha. The tag is on the commit the changelog PR added to main; if the

@@ -21,6 +21,7 @@ import sys
 
 from release import changelog, descriptions, development, tagging, workflow
 from release.actions import fail, output
+from release.changelog_pr import changelog_pr
 from release.release_pr import release_pr
 from release.versions import SUFFIXES
 
@@ -287,6 +288,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="the commit of release/X.Y to build on",
     )
     pr.set_defaults(handler=lambda a: release_pr(a.series, a.version, a.stage, a.head))
+
+    changelog_pr_parser = sub.add_parser(
+        "changelog-pr",
+        help="after the final release TAG, open the changelog PR into main and merge"
+        " it",
+        description="Build changelog/TAG from the checked-out main: add the section of"
+        " the final release TAG to CHANGELOG.md (as sync-changelog does) and set the"
+        " version files to the version main develops next (as develop does). Push it,"
+        " open the PR into main unless one is open, and merge it with the ruleset"
+        " bypass (gh pr merge --admin), then delete the branch. Without the bypass,"
+        " enable auto-merge with a warning; if that fails too, exit with status 1. If"
+        " main already has TAG, say so and do nothing else. Needs gh (GH_TOKEN) on"
+        " PATH.",
+        epilog=epilog(
+            "VERSION_FILES",
+            "GH_TOKEN",
+            "GITHUB_REPOSITORY",
+            GH_TOKEN="the token gh uses",  # noqa: S106 - a description, not a token
+            GITHUB_REPOSITORY="the repository whose changelog/TAG branch is deleted\n"
+            "after the merge, owner/name (set by GitHub Actions)",
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    changelog_pr_parser.add_argument("tag", metavar="TAG", help="e.g. v1.2.0")
+    changelog_pr_parser.set_defaults(handler=lambda a: changelog_pr(a.tag))
     return parser
 
 

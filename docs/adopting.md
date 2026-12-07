@@ -1,7 +1,8 @@
 # Adopting release-tools
 
-Copy these files, replace `v1.2.0` with the current release of release-tools (v1.2.0 or
-later: the `stage` input is new in v1.2.0), and use the same tag everywhere. The triggers
+Copy these files, replace `v1.7.0` with the current release of release-tools, and use the
+same tag everywhere (the stubs need v1.7.0 or later: the `actions/sbom` and
+`actions/license-check` they call first shipped in v1.5.0). The triggers
 stay in the stubs: only a repository's own workflow files react to its events. The bot's client ID and private key are passed explicitly
 rather than through `vars` inheritance or `secrets: inherit`: the reusable workflows
 declare them as a required input and a required secret, so a stub that forgets one fails
@@ -77,7 +78,7 @@ permissions:
 
 jobs:
   release:
-    uses: Algorithmiq/release-tools/.github/workflows/release.yml@v1.2.0
+    uses: Algorithmiq/release-tools/.github/workflows/release.yml@v1.7.0
     with:
       client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
       bump: ${{ inputs.bump }}
@@ -104,7 +105,7 @@ permissions:
 
 jobs:
   backport:
-    uses: Algorithmiq/release-tools/.github/workflows/backport.yml@v1.2.0
+    uses: Algorithmiq/release-tools/.github/workflows/backport.yml@v1.7.0
     with:
       client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
     secrets:
@@ -135,7 +136,7 @@ jobs:
   # Reports the checks "PR checks / PR title" and "PR checks / Migration notes".
   pr-checks:
     name: PR checks
-    uses: Algorithmiq/release-tools/.github/workflows/pr-checks.yml@v1.2.0
+    uses: Algorithmiq/release-tools/.github/workflows/pr-checks.yml@v1.7.0
 ```
 
 The checks report as **PR checks / PR title** and **PR checks / Migration notes** (a
@@ -204,7 +205,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@v10.4.0
       - name: Build distributions
         run: uv build --out-dir dist
       - name: Check the version matches the release tag
@@ -229,8 +230,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Algorithmiq/release-tools/actions/sbom@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/sbom@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: sbom
@@ -257,8 +258,8 @@ jobs:
           name: sbom
           path: sbom
       - id: notes
-        uses: Algorithmiq/release-tools/actions/release-notes@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/draft-release@v1.2.0
+        uses: Algorithmiq/release-tools/actions/release-notes@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/draft-release@v1.7.0
         with:
           notes-file: ${{ steps.notes.outputs.path }}
           files: |
@@ -292,7 +293,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: Algorithmiq/release-tools/actions/publish-release@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/publish-release@v1.7.0
 ```
 
 `release-notes` writes the tag's section of `CHANGELOG.md` for a final release, as
@@ -326,7 +327,7 @@ next to the distributions.
   whose extras pull in more dependencies:
 
   ```yaml
-  - uses: Algorithmiq/release-tools/actions/sbom@v1.2.0
+  - uses: Algorithmiq/release-tools/actions/sbom@v1.7.0
     with:
       flavours: |
         core
@@ -366,7 +367,7 @@ fails the `sbom` job, so the release stops before its draft exists.
   `name: reason`; every entry needs the reason it passes:
 
   ```yaml
-  - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+  - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0
     with:
       ignore-packages: |
         block2: GPL-3.0-only, run as a separate program, never imported
@@ -391,7 +392,7 @@ fails the `sbom` job, so the release stops before its draft exists.
   ```
 
   ```yaml
-  - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+  - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0
     with:
       internal-index: codeartifact
   ```
@@ -445,8 +446,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Algorithmiq/release-tools/actions/sbom@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/sbom@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0
 ```
 
 ### Publishing to AWS CodeArtifact
@@ -498,7 +499,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@v10.4.0
       - name: Build distributions
         run: uv build --out-dir dist
       - name: Check the version matches the release tag
@@ -523,8 +524,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Algorithmiq/release-tools/actions/sbom@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/sbom@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: sbom
@@ -551,8 +552,8 @@ jobs:
           name: sbom
           path: sbom
       - id: notes
-        uses: Algorithmiq/release-tools/actions/release-notes@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/draft-release@v1.2.0
+        uses: Algorithmiq/release-tools/actions/release-notes@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/draft-release@v1.7.0
         with:
           notes-file: ${{ steps.notes.outputs.path }}
           files: |
@@ -580,7 +581,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.CODEARTIFACT_WRITE_ROLE }}
           aws-region: ${{ vars.CODEARTIFACT_REGION }}
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
       - name: Upload with uv publish
@@ -614,7 +615,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: Algorithmiq/release-tools/actions/publish-release@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/publish-release@v1.7.0
 ```
 
 ## Linters and formatters: leave out `CHANGELOG.md`

@@ -34,7 +34,10 @@ from conftest import ROOT
 STUBS = ROOT / "examples" / "stubs"
 WORKFLOWS = ROOT / ".github" / "workflows"
 REUSABLE = ("release", "backport", "pr-checks")
+# The placeholder tag of the stubs: the newest final release, so every action exists.
+STUB_TAG = "v1.7.0"
 RELEASE_TOOLS_REF = re.compile(r"Algorithmiq/release-tools/([\w./-]+)@([\w.-]+)")
+THIRD_PARTY_USES = re.compile(r"uses:\s*(?!Algorithmiq/)([\w.-]+/[\w./-]+)@([\w.-]+)")
 # `git-cliff==X` for uv and pip, `git-cliff@X` for taiki-e/install-action.
 GIT_CLIFF_PIN = re.compile(r"git-cliff(?:==|@)([\d.]+)")
 
@@ -67,7 +70,7 @@ def text_files() -> list[Path]:
 @pytest.mark.parametrize("name", REUSABLE)
 def test_dogfooding_stub_is_the_consumer_stub(name: str) -> None:
     stub = (STUBS / f"{name}.yml").read_text(encoding="utf-8")
-    pinned = f"uses: Algorithmiq/release-tools/.github/workflows/{name}.yml@v1.2.0"
+    pinned = f"uses: Algorithmiq/release-tools/.github/workflows/{name}.yml@{STUB_TAG}"
     assert pinned in stub
     local = stub.replace(pinned, f"uses: ./.github/workflows/{name}.yml")
     assert (WORKFLOWS / f"self-{name}.yml").read_text(encoding="utf-8") == local
@@ -135,12 +138,58 @@ def test_every_reference_uses_one_release_tools_tag() -> None:
         for target, ref in RELEASE_TOOLS_REF.findall(path.read_text(encoding="utf-8"))
     }
     assert refs
-    assert {ref for _, _, ref in refs} == {"v1.2.0"}
+    assert {ref for _, _, ref in refs} == {STUB_TAG}
     for path, target, _ in refs:
         assert (ROOT / target).exists() or (ROOT / target / "action.yml").exists(), (
             path,
             target,
         )
+
+
+def test_stub_references_exist_at_the_placeholder_tag() -> None:
+    # An action added after the placeholder tag would make every stub fail to resolve.
+    refs = {
+        (path.name, target, ref)
+        for path in STUBS.glob("*.yml")
+        for target, ref in RELEASE_TOOLS_REF.findall(path.read_text(encoding="utf-8"))
+    }
+    assert refs
+    assert {ref for _, _, ref in refs} == {STUB_TAG}
+    known = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{STUB_TAG}^{{commit}}"],
+        capture_output=True,
+        check=False,
+        cwd=ROOT,
+    )
+    if known.returncode != 0:
+        pytest.skip(f"tag {STUB_TAG} is not in this clone (shallow checkout?)")
+    for name, target, _ in sorted(refs):
+        path = target if target.startswith(".github/") else f"{target}/action.yml"
+        exists = subprocess.run(
+            ["git", "cat-file", "-e", f"{STUB_TAG}:{path}"],
+            capture_output=True,
+            check=False,
+            cwd=ROOT,
+        )
+        assert exists.returncode == 0, f"{name}: {path} is missing at {STUB_TAG}"
+
+
+def test_third_party_pins_in_stubs_match_the_repository_own() -> None:
+    # Dependabot watches / and /actions/*, not examples/stubs, so the stubs drift.
+    def pins(paths: list[Path]) -> dict[str, set[str]]:
+        found: dict[str, set[str]] = {}
+        for path in paths:
+            for action, version in THIRD_PARTY_USES.findall(path.read_text("utf-8")):
+                found.setdefault(action, set()).add(version)
+        return found
+
+    own = pins([*WORKFLOWS.glob("*.yml"), *ROOT.glob("actions/*/action.yml")])
+    stubs = pins(sorted(STUBS.glob("*.yml")))
+    shared = stubs.keys() & own.keys()
+    assert shared
+    assert {action: stubs[action] for action in shared} == {
+        action: own[action] for action in shared
+    }
 
 
 def test_every_git_cliff_pin_is_the_same() -> None:
@@ -185,7 +234,7 @@ def test_changelog_recipe_finds_the_pinned_tag(tmp_path: Path) -> None:
         check=True,
         cwd=tmp_path,
     )
-    assert result.stdout == "v1.2.0\n"
+    assert result.stdout == f"{STUB_TAG}\n"
 
 
 def tag_triggered_workflows() -> list[Path]:

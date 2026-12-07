@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import runpy
 import subprocess
 import sys
@@ -57,6 +58,25 @@ def test_entry_points_print_the_help(argv: list[str]) -> None:
     for command in COMMANDS:
         assert command in result.stdout
     assert "VERSION_FILES" in result.stdout
+
+
+def test_top_level_help_names_every_variable_of_the_commands() -> None:
+    def help_of(*argv: str) -> str:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "release"), *argv, "--help"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    def variables(text: str) -> set[str]:
+        section = text.partition("\nenvironment:\n")[2]
+        return set(re.findall(r"^  ([A-Z][A-Z_]+) ", section, re.MULTILINE))
+
+    top = variables(help_of())
+    assert "GITHUB_REPOSITORY" in top
+    for command in COMMANDS:
+        assert variables(help_of(command)) <= top, command
 
 
 @pytest.mark.parametrize("command", COMMANDS)

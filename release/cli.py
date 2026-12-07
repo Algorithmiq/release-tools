@@ -32,20 +32,11 @@ tags, the release PR and CHANGELOG.md. Run it in the root of the repository bein
 released; the reusable workflows of release-tools call it at each step.
 """
 
-EPILOG = """\
-environment:
-  VERSION_FILES    files that hold the version number, space-separated: plain files
-                   (e.g. VERSION) are overwritten, *.toml files get their [project]
-                   version updated; empty if the version comes from the git tag
-  GITHUB_OUTPUT    where start, plan, backport-targets, backport-description, tag,
-                   develop and tag-development append their outputs, as in a GitHub
-                   Actions step (they are printed as well)
-  GITHUB_EVENT_PATH  the event whose PR backport-description reads (set by GitHub
-                   Actions)
-  GITHUB_REF_NAME  the release branch, for plan (default: the checked-out branch)
-  RUNNER_TEMP      where release-pr writes the PR body (default: a temporary directory)
-  GH_TOKEN         the token gh uses in release-pr and pr-descriptions
-"""
+VERSION_FILES_LONG = (
+    "files that hold the version number, space-separated: plain files\n"
+    "(e.g. VERSION) are overwritten, *.toml files get their [project]\n"
+    "version updated; empty if the version comes from the git tag"
+)
 
 ENVIRONMENT = {
     "VERSION_FILES": "files that hold the version number, space-separated (see --help)",
@@ -85,7 +76,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="release",
         description=DESCRIPTION,
-        epilog=EPILOG,
+        epilog=epilog(
+            *ENVIRONMENT,
+            VERSION_FILES=VERSION_FILES_LONG,
+            GITHUB_OUTPUT="where start, plan, backport-targets, backport-description,\n"
+            "tag, develop and tag-development append their outputs, as in a\n"
+            "GitHub Actions step (they are printed as well)",
+            GITHUB_REF_NAME="the release branch, for plan (default: the checked-out\n"
+            "branch)",
+            GITHUB_EVENT_PATH="the event whose PR backport-description reads (set by\n"
+            "GitHub Actions)",
+            RUNNER_TEMP="where release-pr writes the PR body (default: a temporary\n"
+            "directory)",
+            GH_TOKEN="the token gh uses in release-pr, changelog-pr and\n"  # noqa: S106 - a description, not a token
+            "pr-descriptions",
+            GITHUB_REPOSITORY="the repository, owner/name (set by GitHub Actions)\n"
+            "whose PR descriptions pr-descriptions and release-pr read, and\n"
+            "where changelog-pr deletes its branch",
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")

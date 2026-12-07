@@ -57,6 +57,12 @@ and the checkout of release-tools at the pinned commit is one of the steps. Anch
 cross files, and GitHub doesn't support merge keys (`<<:`), which actionlint rejects: a
 step that differs, such as the checkout of `main` in `sync-changelog`, is written out.
 
+The `backport`, `suggest` and `sync-changelog` jobs check the caller out blobless
+(`filter: blob:none`): every commit and tag, with the file contents that git needs fetched
+on demand. `start` and `update` take full clones: git-cliff reads the files of each
+commit for its diff statistics through libgit2, which can't fetch missing ones, and would
+warn about every commit.
+
 ## Secrets and inputs
 
 The stubs pass `client-id` and `private-key` explicitly. `secrets: inherit` would also

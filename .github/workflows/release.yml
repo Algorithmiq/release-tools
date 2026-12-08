@@ -137,7 +137,7 @@ jobs:
           git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
       # The official binary, with its checksum verified, on PATH for the release package.
       - &install-git-cliff
-        uses: taiki-e/install-action@v2.90.11
+        uses: taiki-e/install-action@v2.90.14
         with:
           tool: git-cliff@2.14.2
           fallback: none

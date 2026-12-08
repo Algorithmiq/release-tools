@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: extractions/setup-just@v4.0.0
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Install the tools
@@ -42,7 +42,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: extractions/setup-just@v4.0.0
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: ${{ matrix.python }}
@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: extractions/setup-just@v4.0.0
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Install the tools

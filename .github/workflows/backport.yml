@@ -28,6 +28,9 @@ env:
   # Where this repository is checked out, inside the caller's working tree.
   RELEASE_TOOLS: ${{ github.workspace }}/.release-tools
 
+# Steps that several jobs share are YAML anchors: each is defined (&name) where it is first
+# used and repeated (*name) in the jobs below. docs/design.md says why they aren't
+# composite actions.
 jobs:
   backport:
     name: Backport
@@ -40,13 +43,15 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       # The release bot's token, so that CI runs on the backport PR.
-      - id: app-token
+      - &app-token
+        id: app-token
         uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.private-key }}
       # Read-only access to this repository, which may be internal or private.
-      - id: tools-token
+      - &tools-token
+        id: tools-token
         uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ inputs.client-id }}
@@ -54,11 +59,13 @@ jobs:
           repositories: ${{ job.workflow_repository }}
           permission-contents: read
       # Checks out the base branch (main), never the PR's own code.
-      - uses: actions/checkout@v7.0.1
+      - &checkout
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0  # the release package reads the tags
           token: ${{ steps.app-token.outputs.token }}
-      - name: Check out release-tools at the version the caller pinned
+      - &checkout-release-tools
+        name: Check out release-tools at the version the caller pinned
         uses: actions/checkout@v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
@@ -67,10 +74,12 @@ jobs:
           token: ${{ steps.tools-token.outputs.token }}
           persist-credentials: false
       # Never commit release-tools into the caller's repository.
-      - run: echo '/.release-tools/' >> .git/info/exclude
+      - &exclude-release-tools
+        run: echo '/.release-tools/' >> .git/info/exclude
       # The newest release branch, and the newest released one while the newest is in
       # beta or release candidates.
-      - id: targets
+      - &targets
+        id: targets
         run: python3 "$RELEASE_TOOLS/release" backport-targets
       - if: steps.targets.outputs.branches == ''
         run: |
@@ -116,34 +125,12 @@ jobs:
        startsWith(github.event.pull_request.title, 'perf('))
     runs-on: ubuntu-slim
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-      - id: tools-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-          repositories: ${{ job.workflow_repository }}
-          permission-contents: read
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0  # the release package reads the tags
-          token: ${{ steps.app-token.outputs.token }}
-      - name: Check out release-tools at the version the caller pinned
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .release-tools
-          token: ${{ steps.tools-token.outputs.token }}
-          persist-credentials: false
-      # Never commit release-tools into the caller's repository.
-      - run: echo '/.release-tools/' >> .git/info/exclude
-      - id: targets
-        run: python3 "$RELEASE_TOOLS/release" backport-targets
+      - *app-token
+      - *tools-token
+      - *checkout
+      - *checkout-release-tools
+      - *exclude-release-tools
+      - *targets
       # Nothing to suggest without a release branch.
       - name: Suggest the backport label
         if: steps.targets.outputs.versions != ''

@@ -44,6 +44,19 @@ writes the ref: `release-notes` finds `cliff.toml` at `${{ github.action_path }}
 the `release` package at `$GITHUB_ACTION_PATH/../../release`, which the runner downloads
 with the action at that ref.
 
+## Steps shared between jobs
+
+The jobs of `release.yml`, and those of `backport.yml`, start with the same steps: the
+release bot's tokens, the checkouts of the caller and of release-tools, the exclude line,
+the bot's identity and git-cliff. Each is written once, as a YAML anchor (`&name`) where
+it is first used, and repeated by alias (`*name`) in the other jobs of the file
+([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#yaml-anchors-and-aliases),
+on github.com since September 2025). A composite action would share them across both
+files too, but (b) above applies: the reusable workflow would have to hard-code its ref,
+and the checkout of release-tools at the pinned commit is one of the steps. Anchors don't
+cross files, and GitHub doesn't support merge keys (`<<:`), which actionlint rejects: a
+step that differs, such as the checkout of `main` in `sync-changelog`, is written out.
+
 ## Secrets and inputs
 
 The stubs pass `client-id` and `private-key` explicitly. `secrets: inherit` would also

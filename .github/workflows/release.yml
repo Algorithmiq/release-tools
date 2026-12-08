@@ -64,6 +64,9 @@ env:
   # Where this repository is checked out, inside the caller's working tree.
   RELEASE_TOOLS: ${{ github.workspace }}/.release-tools
 
+# Steps that several jobs share are YAML anchors: each is defined (&name) where it is first
+# used and repeated (*name) in the jobs below. docs/design.md says why they aren't
+# composite actions.
 jobs:
   # A run from another branch would skip every job and end green, with nothing
   # released. It needs no checkout or token: it only says why. Its condition is the
@@ -88,24 +91,28 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - id: app-token
+      - &app-token
+        id: app-token
         uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.private-key }}
       # Read-only access to this repository, which may be internal or private.
-      - id: tools-token
+      - &tools-token
+        id: tools-token
         uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.private-key }}
           repositories: ${{ job.workflow_repository }}
           permission-contents: read
-      - uses: actions/checkout@v7.0.1
+      - &checkout
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
-      - name: Check out release-tools at the version the caller pinned
+      - &checkout-release-tools
+        name: Check out release-tools at the version the caller pinned
         uses: actions/checkout@v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
@@ -114,8 +121,10 @@ jobs:
           token: ${{ steps.tools-token.outputs.token }}
           persist-credentials: false
       # Never commit release-tools into the caller's repository.
-      - run: echo '/.release-tools/' >> .git/info/exclude
-      - name: Use the release bot's identity
+      - &exclude-release-tools
+        run: echo '/.release-tools/' >> .git/info/exclude
+      - &bot-identity
+        name: Use the release bot's identity
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -124,7 +133,8 @@ jobs:
           git config user.name "${SLUG}[bot]"
           git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
       # The official binary, with its checksum verified, on PATH for the release package.
-      - uses: taiki-e/install-action@v2.90.11
+      - &install-git-cliff
+        uses: taiki-e/install-action@v2.90.11
         with:
           tool: git-cliff@2.14.2
           fallback: none
@@ -162,45 +172,13 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-      - id: tools-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-          repositories: ${{ job.workflow_repository }}
-          permission-contents: read
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }}
-      - name: Check out release-tools at the version the caller pinned
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .release-tools
-          token: ${{ steps.tools-token.outputs.token }}
-          persist-credentials: false
-      # Never commit release-tools into the caller's repository.
-      - run: echo '/.release-tools/' >> .git/info/exclude
-      - name: Use the release bot's identity
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
-          git config user.name "${SLUG}[bot]"
-          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
-      # The official binary, with its checksum verified, on PATH for the release package.
-      - uses: taiki-e/install-action@v2.90.11
-        with:
-          tool: git-cliff@2.14.2
-          fallback: none
+      - *app-token
+      - *tools-token
+      - *checkout
+      - *checkout-release-tools
+      - *exclude-release-tools
+      - *bot-identity
+      - *install-git-cliff
 
       - id: plan
         run: python3 "$RELEASE_TOOLS/release" plan
@@ -257,41 +235,16 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-      - id: tools-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.private-key }}
-          repositories: ${{ job.workflow_repository }}
-          permission-contents: read
+      - *app-token
+      - *tools-token
       - uses: actions/checkout@v7.0.1
         with:
           ref: main
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
-      - name: Check out release-tools at the version the caller pinned
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .release-tools
-          token: ${{ steps.tools-token.outputs.token }}
-          persist-credentials: false
-      # Never commit release-tools into the caller's repository.
-      - run: echo '/.release-tools/' >> .git/info/exclude
-      - name: Use the release bot's identity
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
-          git config user.name "${SLUG}[bot]"
-          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+      - *checkout-release-tools
+      - *exclude-release-tools
+      - *bot-identity
       - name: Open the changelog PR and merge it
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}

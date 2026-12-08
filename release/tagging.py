@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 
 from release.actions import fail
 from release.git import git
-from release.versions import all_tags
+from release.versions import all_tags, tagged_commit
 
 # `version = "..."` inside the [project] table of a pyproject.toml, and nowhere else.
 PROJECT_VERSION = re.compile(
@@ -57,11 +58,18 @@ def create_tag(version: str, *, final: bool = False, branch: str = "") -> str:
     records the version, so that no branch is ever pushed to. With BRANCH, HEAD is
     pushed as that new branch in the same atomic push: the branch and its first tag
     exist together or not at all.
+
+    A final release whose tag is already on HEAD is left as it is: the job that tags
+    it is re-run when a step after the tag failed.
     """
     tag = f"v{version}"
-    if tag in all_tags():
-        fail(f"Tag {tag} already exists.")
     head = git("rev-parse", "HEAD")
+    if tag in all_tags():
+        if final and tagged_commit(tag) == head:
+            notice = f"::notice::{tag} is already on HEAD: nothing to tag."
+            print(notice, file=sys.stderr)  # noqa: T201 - the job log
+            return tag
+        fail(f"Tag {tag} already exists.")
     if version_files():
         set_version(version)
         if git("status", "--porcelain", "--", *version_files()):

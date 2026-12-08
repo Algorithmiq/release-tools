@@ -98,6 +98,13 @@
   not verified; the actions don't depend on it. GitHub's list of releases can miss a
   draft created a moment ago, or still show one just deleted: `publish-release` tries
   again for about 30 s before it fails, so it can run right after `draft-release`.
+- **A failed final release run can be re-run.** If the "Tag final release" step fails
+  after it pushed `vX.Y.Z` (deleting `release-pr/X.Y`, or closing the previous line's
+  patch release PR on a GitHub API error), re-run the job. On the release commit, with
+  the tag already on it, `release plan` plans the same final release, `release tag`
+  leaves the tag as it is with a notice, and the steps after it run again. A tag of
+  that version on another commit, or a release commit that names another version,
+  still stops the run.
 - **`job.workflow_*` is GitHub.com-only** (not on GitHub Enterprise Server), and
   actionlint 1.7.12 doesn't know it yet: [`.github/actionlint.yaml`](https://github.com/Algorithmiq/release-tools/blob/main/.github/actionlint.yaml)
   ignores the two properties in `release.yml` and `backport.yml`. Consumers' stubs don't

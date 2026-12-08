@@ -29,12 +29,14 @@ from release.versions import (
     name,
     next_on_branch,
     next_prerelease,
+    parse_final,
     patches,
     prerelease_numbers,
     previous_line,
     release_branches,
     stage_of,
     tagged_by_start,
+    tagged_commit,
     untagged_release,
 )
 
@@ -149,6 +151,17 @@ def plan() -> dict[str, str]:
         fail(f"'{branch}' is not a release branch (release/X.Y).")
     series = (int(m[1]), int(m[2]))
     released = patches(series)
+    subject = git("log", "-1", "--format=%s")
+    merged = RELEASE_COMMIT.match(subject)
+    if (
+        merged
+        and (version := parse_final(f"v{merged[1]}"))
+        and (version[0], version[1]) == series
+        and tagged_commit(f"v{merged[1]}") == git("rev-parse", "HEAD")
+    ):
+        # A re-run of the job that pushed this tag, after a later step failed: plan as
+        # that run did, so that the steps after the tag run again.
+        released.remove(version[2])
     pending = f"{name(series)}.{max(released) + 1 if released else 0}"
     stage, upcoming = next_on_branch(series)
 
@@ -164,8 +177,7 @@ def plan() -> dict[str, str]:
             "previous": previous,
         }
 
-    subject = git("log", "-1", "--format=%s")
-    if merged := RELEASE_COMMIT.match(subject):
+    if merged:
         # The release PR was just merged: tag the final release.
         if merged[1] != pending:
             fail(f"Release PR says v{merged[1]}, but the next version is v{pending}.")

@@ -58,11 +58,13 @@ jobs:
           private-key: ${{ secrets.private-key }}
           repositories: ${{ job.workflow_repository }}
           permission-contents: read
-      # Checks out the base branch (main), never the PR's own code.
+      # Checks out the base branch (main), never the PR's own code. Blobless: the release
+      # package reads the tags, and git fetches the file contents that a cherry-pick needs.
       - &checkout
         uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0  # the release package reads the tags
+          fetch-depth: 0
+          filter: blob:none
           token: ${{ steps.app-token.outputs.token }}
       - &checkout-release-tools
         name: Check out release-tools at the version the caller pinned

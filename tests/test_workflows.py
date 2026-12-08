@@ -216,6 +216,31 @@ def test_release_tools_checkout_is_excluded_from_git(
         )
 
 
+@pytest.mark.parametrize("workflow", ["release.yml", "backport.yml"])
+def test_only_jobs_without_git_cliff_check_the_caller_out_blobless(
+    workflow: str,
+) -> None:
+    # git-cliff reads the files of each commit through libgit2, which can't fetch the
+    # ones that a blobless clone lacks. The other jobs only run git, which fetches them.
+    for job_name, job_spec in load(workflow)["jobs"].items():
+        steps = job_spec["steps"]
+        checkouts = [
+            step
+            for step in steps
+            if step.get("uses", "").startswith("actions/checkout@")
+            and "path" not in step["with"]
+        ]
+        if not checkouts:
+            continue
+        (checkout,) = checkouts
+        runs_git_cliff = any(
+            step.get("with", {}).get("tool", "").startswith("git-cliff@")
+            for step in steps
+        )
+        blobless = checkout["with"].get("filter") == "blob:none"
+        assert blobless != runs_git_cliff, f"{workflow}::{job_name}"
+
+
 def deploy(repo: Repo, tmp_path: Path, tag: str) -> list[str]:
     """Run the docs deploy step for TAG in REPO with a stand-in uv; return calls."""
     bin_dir = tmp_path / "bin"

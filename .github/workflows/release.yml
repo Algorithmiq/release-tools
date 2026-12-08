@@ -106,6 +106,9 @@ jobs:
           private-key: ${{ secrets.private-key }}
           repositories: ${{ job.workflow_repository }}
           permission-contents: read
+      # A full clone: git-cliff reads the files of each commit (for its diff statistics)
+      # through libgit2, which can't fetch the missing ones of a blobless clone; it would
+      # warn about every commit.
       - &checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -237,10 +240,13 @@ jobs:
     steps:
       - *app-token
       - *tools-token
+      # Blobless: every commit and tag, and git fetches the file contents it needs. This
+      # job runs no git-cliff (see the start job).
       - uses: actions/checkout@v7.0.1
         with:
           ref: main
           fetch-depth: 0
+          filter: blob:none
           token: ${{ steps.app-token.outputs.token }}
       - *checkout-release-tools
       - *exclude-release-tools

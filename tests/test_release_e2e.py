@@ -21,21 +21,14 @@ a squash commit titled as GitHub titles it. Every action happens a minute after 
 previous one: git-cliff tells releases apart by their dates.
 """
 
-from __future__ import annotations
-
 import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from pathlib import Path
 
-from conftest import ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    import pytest
-    from conftest import Repo
+import pytest
+from conftest import ROOT, Repo
 
 VERSION_FILES = "VERSION pyproject.toml"
 PYPROJECT = '[project]\nname = "demo"\nversion = "0.0.0"\n'

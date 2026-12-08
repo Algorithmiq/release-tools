@@ -14,8 +14,6 @@
 
 """Tests of the entry points and the help of the release package."""
 
-from __future__ import annotations
-
 import ast
 import re
 import runpy
@@ -104,6 +102,6 @@ def test_entry_point_refuses_an_older_python(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_entry_point_parses_with_older_pythons() -> None:
     # An older Python must reach the version check, so __main__.py can't use newer
-    # syntax. 3.7 is the oldest that `from __future__ import annotations` allows.
+    # syntax: it must parse as Python 3.7.
     source = (ROOT / "release" / "__main__.py").read_text(encoding="utf-8")
     ast.parse(source, feature_version=(3, 7))

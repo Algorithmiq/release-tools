@@ -14,8 +14,6 @@
 
 """CHANGELOG.md: a final release's section, and adding it to main in version order."""
 
-from __future__ import annotations
-
 import re
 import subprocess
 import sys

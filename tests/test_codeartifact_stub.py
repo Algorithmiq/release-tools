@@ -17,21 +17,17 @@
 The step runs in bash with stand-ins for `aws` and `uv` that record what they get.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import stat
 import subprocess
 import tomllib
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 from conftest import ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 STUB = ROOT / "examples" / "stubs" / "deploy-codeartifact.yml"
 TOKEN = "token-from-codeartifact"  # noqa: S105 (a stand-in's output)

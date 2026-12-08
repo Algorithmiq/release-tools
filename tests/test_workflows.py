@@ -18,21 +18,15 @@ actionlint checks the workflows themselves; these check that they only read the
 outputs the release package writes and pass the arguments release-pr needs.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import subprocess
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
-from conftest import ROOT
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from conftest import Repo
+from conftest import ROOT, Repo
 
 WORKFLOWS = ROOT / ".github" / "workflows"
 

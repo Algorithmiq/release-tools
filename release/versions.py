@@ -14,8 +14,6 @@
 
 """Versions from tags and branches: final releases, pre-releases, release lines."""
 
-from __future__ import annotations
-
 import re
 
 from release.actions import fail

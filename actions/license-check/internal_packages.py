@@ -24,6 +24,7 @@ per line, as the SBOMs name them (grant matches the name as it is), for the
 license-check action to pass. Errors go to standard error as GitHub Actions annotations.
 """
 
+# Run with the runner's own python3, maybe older than 3.9, where `dict[str, Any]` fails.
 from __future__ import annotations
 
 import json

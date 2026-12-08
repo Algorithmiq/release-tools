@@ -18,8 +18,6 @@ The skill reads release-tools from a clone of the latest release (`$rt`), so eve
 `$rt/...` path it names must exist here, and every page heading it quotes too.
 """
 
-from __future__ import annotations
-
 import json
 import re
 import tomllib

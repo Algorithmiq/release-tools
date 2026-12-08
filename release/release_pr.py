@@ -18,8 +18,6 @@ The branch release-pr/X.Y is the release branch's HEAD plus one commit that sets
 version files and adds the new section to CHANGELOG.md, which starts from main's.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

@@ -14,8 +14,6 @@
 
 """Scratch git repositories for the tests of the release package and cliff.toml."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

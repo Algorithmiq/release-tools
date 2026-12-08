@@ -22,8 +22,6 @@ that PR adds to main. A .dev version is a pre-release under PEP 440, and nothing
 publishes it.
 """
 
-from __future__ import annotations
-
 import re
 import sys
 

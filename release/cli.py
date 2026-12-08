@@ -14,8 +14,6 @@
 
 """The command line: argparse subcommands and their handlers."""
 
-from __future__ import annotations
-
 import argparse
 import shlex
 import subprocess

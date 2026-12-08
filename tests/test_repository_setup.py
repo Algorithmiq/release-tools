@@ -19,8 +19,6 @@ missing, so that running it again, or on a ruleset that already has the checks a
 bypass, sends the ruleset back unchanged.
 """
 
-from __future__ import annotations
-
 import json
 import re
 import shutil

@@ -20,8 +20,6 @@ context of git-cliff (`git cliff --context`) gets each commit's description in p
 its body, and `git cliff --from-context` renders it with the same cliff.toml.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re

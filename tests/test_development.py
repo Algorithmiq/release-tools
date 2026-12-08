@@ -14,17 +14,11 @@
 
 """Tests of the develop and tag-development commands: main after a final release."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 import pytest
+from conftest import Repo
 
 from release import development
 from release.cli import main
-
-if TYPE_CHECKING:
-    from conftest import Repo
 
 PYPROJECT = '[project]\nname = "demo"\nversion = "0.0.0"\n'
 

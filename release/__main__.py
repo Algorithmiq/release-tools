@@ -14,8 +14,6 @@
 
 """Entry point: `python3 path/to/release ...` or `python3 -m release ...`."""
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 

@@ -14,8 +14,6 @@
 
 """Tests of prek.toml: the linters run the versions locked in uv.lock."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from typing import Any

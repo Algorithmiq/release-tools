@@ -14,8 +14,6 @@
 
 """GitHub Actions output: error annotations and step outputs."""
 
-from __future__ import annotations
-
 import os
 import secrets
 import sys

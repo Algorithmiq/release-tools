@@ -846,6 +846,33 @@ def test_set_version_updates_only_the_project_table(
     assert (repo.path / "pyproject.toml").read_text(encoding="utf-8") == expected
 
 
+def test_set_version_keeps_a_literal_string(
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VERSION_FILES", "pyproject.toml")
+    literal = PYPROJECT.replace('version = "', "version = '").replace('"\n', "'\n")
+    assert "version = '0.0.0'\n" in literal
+    (repo.path / "pyproject.toml").write_text(literal, encoding="utf-8")
+    run(capsys, "set-version", "1.2.3")
+    expected = literal.replace("version = '0.0.0'\n", "version = '1.2.3'\n")
+    assert expected != literal
+    assert (repo.path / "pyproject.toml").read_text(encoding="utf-8") == expected
+
+
+def test_set_version_reads_either_quote_inside_the_other(
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A string ends at its own kind of quote; the other kind is part of it.
+    monkeypatch.setenv("VERSION_FILES", "pyproject.toml")
+    path = repo.path / "pyproject.toml"
+    path.write_text("[project]\nversion = '0\"0'\n", encoding="utf-8")
+    run(capsys, "set-version", "1.0.0")
+    assert path.read_text(encoding="utf-8") == "[project]\nversion = '1.0.0'\n"
+    path.write_text('[project]\nversion = "0\'0"\n', encoding="utf-8")
+    run(capsys, "set-version", "1.0.0")
+    assert path.read_text(encoding="utf-8") == '[project]\nversion = "1.0.0"\n'
+
+
 def test_set_version_overwrites_plain_files(
     repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

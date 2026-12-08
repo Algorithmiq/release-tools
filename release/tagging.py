@@ -24,9 +24,10 @@ from release.actions import fail
 from release.git import git
 from release.versions import all_tags
 
-# `version = "..."` inside the [project] table of a pyproject.toml, and nowhere else.
+# `version = "..."` (or a literal string, `'...'`) inside the [project] table of a
+# pyproject.toml, and nowhere else. Group 2 is the quote, which set_version keeps.
 PROJECT_VERSION = re.compile(
-    r'(?ms)(^\[project\][^\n]*\n(?:(?!^\[).)*?^version\s*=\s*)"[^"]*"'
+    r"""(?ms)(^\[project\][^\n]*\n(?:(?!^\[).)*?^version\s*=\s*)(["'])[^\n]*?\2"""
 )
 
 
@@ -41,7 +42,7 @@ def set_version(version: str) -> None:
         path = Path(name)
         if path.suffix == ".toml":
             text, count = PROJECT_VERSION.subn(
-                rf'\g<1>"{version}"', path.read_text(encoding="utf-8"), count=1
+                rf"\g<1>\g<2>{version}\g<2>", path.read_text(encoding="utf-8"), count=1
             )
             if count != 1:
                 fail(f"No version in the [project] table of {path}")

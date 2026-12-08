@@ -172,13 +172,15 @@ def test_stub_references_exist_at_the_placeholder_tag() -> None:
         assert exists.returncode == 0, f"{name}: {path} is missing at {STUB_TAG}"
 
 
-def test_third_party_pins_in_stubs_match_the_repository_own() -> None:
-    # Dependabot watches / and /actions/*, not examples/stubs, so the stubs drift.
+def test_third_party_pins_in_stubs_share_the_repository_own_major() -> None:
+    # Dependabot watches / and /actions/*, not examples/stubs or their copies in
+    # docs/adopting.md, so the stubs drift. Only the major version must match: the exact
+    # tag would fail every Dependabot PR that updates an action the stubs use too.
     def pins(paths: list[Path]) -> dict[str, set[str]]:
         found: dict[str, set[str]] = {}
         for path in paths:
             for action, version in THIRD_PARTY_USES.findall(path.read_text("utf-8")):
-                found.setdefault(action, set()).add(version)
+                found.setdefault(action, set()).add(version.split(".")[0])
         return found
 
     own = pins([*WORKFLOWS.glob("*.yml"), *ROOT.glob("actions/*/action.yml")])

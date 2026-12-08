@@ -91,7 +91,7 @@ def test_repository_references() -> None:
         "ghcr.io/algorithmiq"
         "/lab:latest, "
         "https://github.com/Algorithmiq/release-tools.git, "
-        "uses Algorithmiq/release-tools/actions/draft-release@v1.2.0 and "
+        "uses Algorithmiq/release-tools/actions/draft-release@v1.7.0 and "
         "See https://github.com/organizations/Algorithmiq/settings/apps/new, "
         "gh api orgs/Algorithmiq/installations and "
         "REPO=Algorithmiq/<name>."

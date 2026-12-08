@@ -25,5 +25,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Algorithmiq/release-tools/actions/sbom@v1.2.0
-      - uses: Algorithmiq/release-tools/actions/license-check@v1.2.0
+      - uses: Algorithmiq/release-tools/actions/sbom@v1.7.0
+      - uses: Algorithmiq/release-tools/actions/license-check@v1.7.0

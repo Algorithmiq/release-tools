@@ -4,7 +4,12 @@
 just build    # uv sync: pytest, ruff, ty, prek, git-cliff, cyclonedx-py, shellcheck
 just lint     # every hook: ruff, ty, actionlint (+ shellcheck), workflow and action schemas
 just test     # the release package, cliff.toml, the actions, and that the examples match
+just test -n 0   # the same, serially: for a debugger (-s, --pdb) or readable output
 ```
+
+`just test` runs the tests in parallel (pytest-xdist: `-n auto` is in the addopts of
+`pyproject.toml`), about four times faster than serially; extra arguments go to pytest, and
+a later `-n` overrides the default.
 
 ruff and ty have one pin each, in `pyproject.toml` and `uv.lock`, which Dependabot's `uv`
 ecosystem bumps: `just fmt`, `just typecheck` and `just lint` all run those versions. The
@@ -38,7 +43,8 @@ environment: change both together.
   release gets the section of `CHANGELOG.md` at its tag, hand edits included, or
   git-cliff's notes and a warning when there is none. The `sbom` action runs for real, with uv and the
   cyclonedx-py of the dev dependencies, on a project without dependencies, and
-  `license-check` with a stand-in for grant, or with grant itself when it is on `PATH`.
+  `license-check` with a stand-in for grant, or with grant itself when it is on `PATH`
+  (ten tests of the real policy, skipped without it; see [grant](#grant-and-ci)).
   The `actions` job of CI runs both on release-tools itself.
 - `tests/test_examples.py` checks that docs/adopting.md, the `examples/` and the dogfooding
   stubs agree, that the stubs pass what the reusable workflows declare, and that every
@@ -64,6 +70,36 @@ library. `release/__main__.py` checks the version before it imports the package,
 older `python3` stops with an `::error::` that says so: keep that file parseable by
 older Pythons. The jobs of the reusable workflows run on `ubuntu-slim`, whose Python
 is 3.12: keep the package working there, and keep each job under its 15-minute limit. `python3 release --help` lists its commands.
+
+## grant and CI
+
+The tests of `actions/license-check/policies/open-source.yaml` against the real
+[grant](https://github.com/anchore/grant) are skipped when `grant` is not on `PATH`. To
+run them locally, install the pinned version the way the action does and put it on `PATH`:
+
+```bash
+export RUNNER_OS=macOS RUNNER_ARCH=ARM64 RUNNER_TEMP=$(mktemp -d) GITHUB_PATH=$(mktemp)
+bash actions/license-check/install-grant.sh   # Linux-X64, Linux-ARM64, macOS-X64 or macOS-ARM64
+export PATH="$RUNNER_TEMP/grant:$PATH"
+```
+
+`actions/license-check/install-grant.sh` holds the grant version and the SHA-256 of each
+archive, and is the only place that does: the first step of the `license-check` action and
+the `test` job of `ci.yml` both run it. Bump grant there, with the checksums of the new
+release.
+
+The `test` job of `ci.yml` sets `REQUIRE_GRANT=1`: with it, a missing grant fails those
+tests instead of skipping them, so they cannot quietly stop running in CI.
+`nix.yml`, which also runs `just test` but installs no grant, doesn't set it and keeps
+skipping them.
+
+The `test` job is a matrix of Python 3.12 (`.python-version`, the check that keeps the
+name `test`) and the newest Python, 3.14, because the package runs on the runner's own
+`python3`: the 3.14 check is named `test (Python 3.14)`. Both check out the full history and the
+tags (`fetch-depth: 0`), for the tests that read files at a release tag such as `v1.7.0`. To
+try another Python locally without touching `.venv`, use a separate environment:
+`UV_PROJECT_ENVIRONMENT=/tmp/venv314 uv sync --python 3.14`, then the same variable with
+`uv run --no-sync pytest`.
 
 ## PR descriptions in the changelog
 

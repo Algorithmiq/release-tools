@@ -880,17 +880,121 @@ def test_sbom_needs_a_uv_project(sbom_bin_dir: Path, tmp_path: Path) -> None:
 PRESETS = ROOT / "actions/license-check/policies"
 
 
+INSTALL_GRANT = ROOT / "actions/license-check/install-grant.sh"
+
+
 def test_license_check_installs_the_pinned_grant() -> None:
     install, _ = steps("license-check")
-    assert install["env"] == {"GRANT_VERSION": "0.7.1"}
-    hashes = re.findall(r"platform=(\w+) sha=([0-9a-f]{64}) ;;", install["run"])
+    assert install["env"] == {
+        "INSTALL_GRANT": "${{ github.action_path }}/install-grant.sh"
+    }
+    assert install["run"] == 'bash "$INSTALL_GRANT"'
+    script_text = INSTALL_GRANT.read_text(encoding="utf-8")
+    assert "GRANT_VERSION=0.7.1\n" in script_text
+    hashes = re.findall(r"platform=(\w+) sha=([0-9a-f]{64}) ;;", script_text)
     assert sorted(platform for platform, _ in hashes) == [
         "darwin_amd64",
         "darwin_arm64",
         "linux_amd64",
         "linux_arm64",
     ]
-    assert 'echo "$sha  $dir/$archive" | sha256sum -c -' in install["run"]
+    assert 'echo "$sha  $dir/$archive" | sha256sum -c -' in script_text
+
+
+def test_ci_installs_grant_with_the_script_of_the_action() -> None:
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    test_steps = ci["jobs"]["test"]["steps"]
+    install = [step for step in test_steps if "install-grant.sh" in step.get("run", "")]
+    assert [step["run"] for step in install] == [
+        "bash actions/license-check/install-grant.sh"
+    ]
+    # The version and the checksums are in the script only.
+    assert "grant" not in yaml.safe_dump(
+        [step for step in test_steps if step not in install]
+    ).replace("REQUIRE_GRANT", "")
+    # The step that runs the tests makes a missing grant an error.
+    (run_tests,) = [step for step in test_steps if step.get("run") == "just test"]
+    assert run_tests["env"] == {"REQUIRE_GRANT": "1"}
+    # nix.yml runs the tests without installing grant, so it must not require it.
+    assert "REQUIRE_GRANT" not in (ROOT / ".github/workflows/nix.yml").read_text()
+
+
+def test_install_grant_script_passes_shellcheck() -> None:
+    result = subprocess.run(
+        ["shellcheck", "--shell=bash", str(INSTALL_GRANT)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    ("runner_os", "runner_arch", "stdout"),
+    [
+        ("Windows", "X64", "::error::grant has no release for Windows-X64."),
+        ("Linux", "ARM32", "::error::grant has no release for Linux-ARM32."),
+    ],
+)
+def test_install_grant_refuses_a_platform_without_a_release(
+    tmp_path: Path, runner_os: str, runner_arch: str, stdout: str
+) -> None:
+    result = run_install_grant(tmp_path, runner_os, runner_arch)
+    assert result.returncode == 1
+    assert stdout in result.stdout
+    assert not (tmp_path / "github-path").exists()
+
+
+def test_install_grant_refuses_an_archive_with_the_wrong_checksum(
+    tmp_path: Path,
+) -> None:
+    # A stand-in for curl that writes the wrong bytes where the archive should go.
+    curl = tmp_path / "bin/curl"
+    curl.parent.mkdir()
+    curl.write_text('#!/usr/bin/env bash\necho tampered > "$3"\n', encoding="utf-8")
+    curl.chmod(0o755)
+    result = run_install_grant(tmp_path, "Linux", "X64", path=curl.parent)
+    assert result.returncode != 0
+    assert "FAILED" in result.stdout + result.stderr
+    assert not (tmp_path / "github-path").exists()
+    assert not (tmp_path / "runner-temp/grant/grant").exists()
+
+
+def run_install_grant(
+    tmp_path: Path, runner_os: str, runner_arch: str, path: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run install-grant.sh as the runner would, with a PATH that starts at PATH."""
+    return subprocess.run(
+        ["bash", "--noprofile", "--norc", str(INSTALL_GRANT)],
+        env={
+            **os.environ,
+            "PATH": f"{path}{os.pathsep}{os.environ['PATH']}"
+            if path
+            else os.environ["PATH"],
+            "RUNNER_OS": runner_os,
+            "RUNNER_ARCH": runner_arch,
+            "RUNNER_TEMP": str(tmp_path / "runner-temp"),
+            "GITHUB_PATH": str(tmp_path / "github-path"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.fixture
+def real_grant() -> None:
+    """Skip the test without grant, or fail it where REQUIRE_GRANT is set.
+
+    The test job of ci.yml installs the pinned grant and sets REQUIRE_GRANT, so that
+    the tests of the real policy cannot silently stop running there. Elsewhere (a
+    laptop, nix.yml) they run when grant happens to be on PATH.
+    """
+    if shutil.which("grant") is not None:
+        return
+    if os.environ.get("REQUIRE_GRANT"):
+        pytest.fail("grant is not installed, but REQUIRE_GRANT is set")
+    pytest.skip("grant is not installed")
 
 
 def test_presets_leave_ignore_packages_to_the_repository() -> None:
@@ -1245,7 +1349,7 @@ def cyclonedx(*components: tuple[str, str]) -> str:
     )
 
 
-@pytest.mark.skipif(shutil.which("grant") is None, reason="grant is not installed")
+@pytest.mark.usefixtures("real_grant")
 def test_license_check_with_grant(sboms: Path, bin_dir: Path, tmp_path: Path) -> None:
     sbom = sboms / "sbom/demo-core.cdx.json"
     sbom.write_text(cyclonedx(("requests", "Apache-2.0")), encoding="utf-8")
@@ -1261,7 +1365,7 @@ def test_license_check_with_grant(sboms: Path, bin_dir: Path, tmp_path: Path) ->
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.skipif(shutil.which("grant") is None, reason="grant is not installed")
+@pytest.mark.usefixtures("real_grant")
 def test_license_check_with_grant_matches_with_expressions_as_a_whole(
     sboms: Path, bin_dir: Path, tmp_path: Path
 ) -> None:
@@ -1284,7 +1388,7 @@ def test_license_check_with_grant_matches_with_expressions_as_a_whole(
         assert "javalib" in result.stdout
 
 
-@pytest.mark.skipif(shutil.which("grant") is None, reason="grant is not installed")
+@pytest.mark.usefixtures("real_grant")
 @pytest.mark.parametrize(
     ("licenses", "returncode"),
     [
@@ -1304,7 +1408,7 @@ def test_license_check_with_grant_on_or_and_and(
     assert result.returncode == returncode, result.stdout + result.stderr
 
 
-@pytest.mark.skipif(shutil.which("grant") is None, reason="grant is not installed")
+@pytest.mark.usefixtures("real_grant")
 @pytest.mark.parametrize(
     ("license_", "passes"),
     [

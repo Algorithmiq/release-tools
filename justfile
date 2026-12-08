@@ -9,7 +9,7 @@ unexport PYTHONPATH
 default:
     @just --list
 
-# Install the tools (pytest, ruff, ty, prek, git-cliff); extra arguments go to `uv sync`.
+# Install the tools (pytest, pytest-xdist, ruff, ty, prek, git-cliff); extra arguments go to `uv sync`.
 build *ARGS:
     uv sync "$@"
 
@@ -30,7 +30,7 @@ hooks:
 typecheck:
     uv run --no-sync ty check
 
-# Run the tests of the release package, cliff.toml and the workflows; extra arguments go to pytest.
+# Run the tests of the release package, cliff.toml and the workflows, in parallel; extra arguments go to pytest (`-n 0` runs them serially, for a debugger).
 test *ARGS:
     uv run --no-sync pytest "$@"
 

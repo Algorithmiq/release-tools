@@ -13,6 +13,7 @@ dev = [
     "mike",
     "prek==0.5.12",
     "pytest==9.2.0",
+    "pytest-xdist==3.8.0",
     "pyyaml==6.0.4",
     "ruff==0.17.6",
     "shellcheck-py==0.11.0.1",
@@ -27,7 +28,8 @@ package = false
 mike = { git = "https://github.com/squidfunk/mike", rev = "2d4ad799442f4592db8ad53b179bfb33db8c69ac" }
 
 [tool.pytest.ini_options]
-addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+# -n auto runs the tests in parallel: `just test -n 0` runs them serially.
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib", "-n", "auto"]
 pythonpath = [".", "tests"]
 testpaths = ["tests"]
 

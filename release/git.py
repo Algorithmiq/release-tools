@@ -15,6 +15,7 @@
 """Run commands (git, git cliff, gh) in the current directory."""
 
 import subprocess
+import sys
 
 
 def run(*command: str, strip: bool = False, quiet: bool = False) -> str:
@@ -33,6 +34,27 @@ def run(*command: str, strip: bool = False, quiet: bool = False) -> str:
         stderr=subprocess.PIPE if quiet else None,
     )
     return result.stdout.strip() if strip else result.stdout
+
+
+def attempt(*command: str, capture: bool = False) -> subprocess.CompletedProcess[str]:
+    """Run COMMAND in the current directory and return its result, even if it fails.
+
+    For a failure that the caller tolerates, or reports in its own words: run() raises
+    instead. Without CAPTURE, the output and the errors of COMMAND reach the job log, as
+    from a shell `if`. With it, both are captured in the result's stdout, in the order
+    COMMAND wrote them, as `2>&1` does.
+    """
+    if not capture:
+        # COMMAND writes to the same log: what this process printed comes first.
+        sys.stdout.flush()
+        sys.stderr.flush()
+    return subprocess.run(  # noqa: S603 - fixed executables, arguments are ours
+        list(command),
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.STDOUT if capture else None,
+    )
 
 
 def git(*args: str, quiet: bool = False) -> str:

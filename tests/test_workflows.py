@@ -15,7 +15,7 @@
 """Tests of the contracts between the reusable workflows and the release package.
 
 actionlint checks the workflows themselves; these check that they only read the
-outputs the release package writes and pass the arguments release-pr needs.
+outputs the release package writes and pass the arguments its commands need.
 """
 
 import os
@@ -101,6 +101,18 @@ def test_changelog_job_tags_the_development_of_main_last() -> None:
     assert steps[-1]["name"] == "Tag the development of the next release on main"
     assert " tag-development " in steps[-1]["run"]
     assert steps[-1]["env"] == {"TAG": "${{ github.ref_name }}"}
+
+
+def test_changelog_pr_step_runs_the_package() -> None:
+    # Its git and gh calls are tested in test_changelog_pr.py; VERSION_FILES and
+    # RELEASE_TOOLS are the workflow's, GITHUB_REPOSITORY is set by GitHub Actions.
+    step = load("release.yml")["jobs"]["sync-changelog"]["steps"][-2]
+    assert step["name"] == "Open the changelog PR and merge it"
+    assert step["run"] == 'python3 "$RELEASE_TOOLS/release" changelog-pr "$TAG"'
+    assert step["env"] == {
+        "GH_TOKEN": "${{ steps.app-token.outputs.token }}",
+        "TAG": "${{ github.ref_name }}",
+    }
 
 
 def step_script(workflow: str, job: str, name: str) -> str:
@@ -323,190 +335,6 @@ def test_docs_first_pre_release(repo: Repo, tmp_path: Path) -> None:
         "run --no-sync mike deploy --push --title 1.2 (pre-release) 1.2",
         "run --no-sync mike set-default --push 1.2",
     ]
-
-
-BRANCH_REF = "repos/Algorithmiq/example/git/refs/heads/changelog/v0.1.0"
-
-
-def sync_changelog(  # noqa: PLR0913
-    repo: Repo,
-    tmp_path: Path,
-    *,
-    failing: str = "",
-    version_files: str = "",
-    open_pr: str = "",
-    delete_error: str = "",
-    step_fails: bool = False,
-) -> tuple[str, list[str]]:
-    """Run the changelog job's PR step for v0.1.0 with a stand-in gh.
-
-    The stand-in fails the `gh pr merge` calls whose arguments contain FAILING, and
-    refuses `--delete-branch` in them, as gh does when main has a merge queue. It
-    answers `gh pr list` with the number OPEN_PR of an open changelog PR (none if
-    empty), and fails `gh api` with the response DELETE_ERROR (none if empty). Expects
-    the step to exit 1 if STEP_FAILS, and 0 otherwise. Returns the step's output and
-    the gh calls (the `gh pr create`, `gh pr merge` and `gh api` calls, and the PR's
-    body).
-    """
-    repo.commit("chore: start", {"VERSION": "0.0.0\n"} if version_files else None)
-    repo.git("push", "--quiet", "origin", "HEAD:refs/heads/main")
-    repo.git("checkout", "--quiet", "-b", "release/0.1")
-    section = "## 0.1.0 (2026-01-01)\n\n### Fixes\n\n- A fix (#1)\n"
-    repo.commit(
-        "chore: release v0.1.0 (#2)", {"CHANGELOG.md": f"# Changelog\n\n{section}"}
-    )
-    repo.git("tag", "-a", "v0.1.0", "-m", "Release 0.1.0")
-    repo.git("checkout", "--quiet", "main")
-
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    gh = bin_dir / "gh"
-    gh.write_text(
-        "#!/usr/bin/env bash\n"
-        f'echo "$*" >> "{tmp_path}/gh-calls"\n'
-        'if [[ "$1 $2" == "pr list" ]]; then\n'
-        '  echo "$OPEN_PR"\n'
-        "fi\n"
-        'if [[ "$1 $2" == "pr merge" && "$*" == *--delete-branch* ]]; then\n'
-        '  echo "X Cannot use -d or --delete-branch when merge queue enabled" >&2\n'
-        "  exit 1\n"
-        "fi\n"
-        'if [[ "$1" == "api" && -n "$DELETE_ERROR" ]]; then\n'
-        '  echo "$DELETE_ERROR"\n'
-        "  exit 1\n"
-        "fi\n"
-        'if [[ "$1 $2" == "pr merge" && -n "$FAILING" &&'
-        ' "$*" == *"$FAILING"* ]]; then\n'
-        "  exit 1\n"
-        "fi\n",
-        encoding="utf-8",
-    )
-    gh.chmod(0o755)
-    script = step_script(
-        "release.yml", "sync-changelog", "Open the changelog PR and merge it"
-    )
-    result = subprocess.run(
-        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-        cwd=repo.path,
-        env={
-            **os.environ,
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-            "RELEASE_TOOLS": str(ROOT),
-            "TAG": "v0.1.0",
-            "GITHUB_REPOSITORY": "Algorithmiq/example",
-            "FAILING": failing,
-            "OPEN_PR": open_pr,
-            "DELETE_ERROR": delete_error,
-            "VERSION_FILES": version_files,
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == (1 if step_fails else 0), result.stderr
-    calls = (tmp_path / "gh-calls").read_text(encoding="utf-8").splitlines()
-    return result.stdout, [
-        call for call in calls if call.startswith(("pr merge", "pr create", "api"))
-    ]
-
-
-def test_changelog_pr_is_merged_with_the_bypass(repo: Repo, tmp_path: Path) -> None:
-    _, calls = sync_changelog(repo, tmp_path)
-    assert calls == [
-        (
-            "pr create --head changelog/v0.1.0 --base main --title chore: update"
-            " changelog for v0.1.0 --body Adds the v0.1.0 section of `CHANGELOG.md` to"
-            " `main`."
-        ),
-        "pr merge changelog/v0.1.0 --squash --admin",
-        f"api -X DELETE {BRANCH_REF}",
-    ]
-    assert "## 0.1.0" in repo.git("show", "origin/changelog/v0.1.0:CHANGELOG.md")
-
-
-def test_changelog_pr_moves_the_version_files_on(repo: Repo, tmp_path: Path) -> None:
-    _, calls = sync_changelog(repo, tmp_path, version_files="VERSION")
-    assert calls[0].endswith(
-        " Sets the version files to 0.2.0.dev0: `main` develops the next release."
-    )
-    changed = repo.git("show", "--name-only", "--format=", "origin/changelog/v0.1.0")
-    assert changed.split() == ["CHANGELOG.md", "VERSION"]
-    assert repo.git("show", "origin/changelog/v0.1.0:VERSION") == "0.2.0.dev0"
-
-
-def test_changelog_pr_branch_already_deleted_is_not_an_error(
-    repo: Repo, tmp_path: Path
-) -> None:
-    output, calls = sync_changelog(
-        repo,
-        tmp_path,
-        delete_error='{"message":"Reference does not exist","status":"422"}',
-    )
-    assert calls[-1] == f"api -X DELETE {BRANCH_REF}"
-    assert "::warning::" not in output
-    assert "::error::" not in output
-
-
-def test_changelog_pr_branch_that_cannot_be_deleted_only_warns(
-    repo: Repo, tmp_path: Path
-) -> None:
-    output, calls = sync_changelog(
-        repo,
-        tmp_path,
-        delete_error='{"message":"Resource not accessible by integration"}',
-    )
-    assert calls[-1] == f"api -X DELETE {BRANCH_REF}"
-    assert "::warning::Merged the changelog PR, but could not delete" in output
-    assert "::error::" not in output
-
-
-def test_changelog_pr_falls_back_to_auto_merge(repo: Repo, tmp_path: Path) -> None:
-    output, calls = sync_changelog(repo, tmp_path, failing="--admin")
-    # The merge comes later: there is no branch to delete yet.
-    assert calls[1:] == [
-        "pr merge changelog/v0.1.0 --squash --admin",
-        "pr merge changelog/v0.1.0 --squash --auto",
-    ]
-    assert "::warning::" in output
-    assert "::error::" not in output
-
-
-def test_changelog_pr_left_for_a_maintainer_fails_the_step(
-    repo: Repo, tmp_path: Path
-) -> None:
-    output, calls = sync_changelog(repo, tmp_path, failing="--squash", step_fails=True)
-    assert calls[1:] == [
-        "pr merge changelog/v0.1.0 --squash --admin",
-        "pr merge changelog/v0.1.0 --squash --auto",
-    ]
-    assert "::error::Could not merge the changelog PR. Merge it by hand" in output
-
-
-def test_rerun_with_the_changelog_pr_open_only_merges_it(
-    repo: Repo, tmp_path: Path
-) -> None:
-    _, calls = sync_changelog(repo, tmp_path, open_pr="7")
-    assert calls == [
-        "pr merge changelog/v0.1.0 --squash --admin",
-        f"api -X DELETE {BRANCH_REF}",
-    ]
-    # The job rebuilt the branch from the current main and force-pushed it.
-    assert "## 0.1.0" in repo.git("show", "origin/changelog/v0.1.0:CHANGELOG.md")
-
-
-def test_changelog_pr_lookup_is_for_its_branch_into_main(
-    repo: Repo, tmp_path: Path
-) -> None:
-    sync_changelog(repo, tmp_path)
-    lists = [
-        call
-        for call in (tmp_path / "gh-calls").read_text(encoding="utf-8").splitlines()
-        if call.startswith("pr list")
-    ]
-    assert len(lists) == 1
-    assert lists[0].startswith(
-        "pr list --head changelog/v0.1.0 --base main --state open"
-    )
 
 
 def run_wrong_branch_guard(ref_name: str) -> subprocess.CompletedProcess[str]:

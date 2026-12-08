@@ -24,9 +24,12 @@ environment: change both together.
   `tests/test_release_e2e.py` drives whole release flows (two series; alphas, betas,
   candidates and two release lines with the changelog on `main`) the way `release.yml`
   and `backport.yml` do, against a scratch repository with a local bare `origin` and a
-  stand-in for `gh`; `tests/test_release_pr.py` runs its `release-pr` command;
-  `tests/test_workflows.py` checks that the workflows only read outputs the package
-  writes, and runs the Migration notes check of `pr-checks.yml`, whose pattern for a
+  stand-in for `gh`; `tests/test_release_pr.py` runs its `release-pr` command, and
+  `tests/test_changelog_pr.py` its `changelog-pr` command (the changelog PR into `main`:
+  the merge with the bypass, the fallback to auto-merge, the deletion of the branch and
+  the re-runs); `tests/test_workflows.py` checks that the workflows only read outputs
+  the package writes and pass its commands their arguments, and runs the Migration
+  notes check of `pr-checks.yml`, whose pattern for a
   section that says there is nothing to migrate must be the one of `cliff.toml`.
 - `tests/test_cliff.py` runs git-cliff 2.14.2 on scratch histories: gitmoji stripping,
   migration notes (and sections that say there is nothing to migrate), blank lines, ignored pre-releases, two release lines, `--current`,

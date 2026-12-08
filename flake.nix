@@ -1,27 +1,22 @@
 {
   description = "release-tools development environment";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    { nixpkgs, flake-utils, ... }:
-    flake-utils.lib.eachSystem
-      [
+    { nixpkgs, ... }:
+    let
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
-      ]
-      (
-        system:
-        let
-          pkgs = import nixpkgs { inherit system; };
-        in
-        {
-          devShells.default = pkgs.callPackage ./nix/devshell.nix { python = pkgs.python312; };
-          formatter = pkgs.nixfmt-tree;
-        }
-      );
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.callPackage ./nix/devshell.nix { python = pkgs.python312; };
+      });
+      formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
+    };
 }

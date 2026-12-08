@@ -583,6 +583,77 @@ def test_plan_names_the_previous_line_on_an_x_y_0_final(
     assert run(capsys, "plan")["previous"] == ""
 
 
+def test_plan_plans_the_final_again_when_its_job_is_re_run(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The final tag is pushed, then the step fails (gh, say) and the job is re-run on
+    # the release commit: the same plan, so that the steps after the tag run again.
+    repo.commit("feat: first")
+    push_branches(repo, "0.3", "0.4")
+    tag(repo, "v0.3.0", "v0.4.0", "v0.4.1", "v0.5.0rc1")
+    on_release_branch(repo, "0.5")
+    repo.commit("chore: release v0.5.0 (#9)")
+    planned = run(capsys, "plan")
+    assert planned == {
+        "series": "0.5",
+        "action": "final",
+        "tag_version": "0.5.0",
+        "pending": "0.5.0",
+        "stage": "released",
+        "previous": "0.4",
+    }
+    tag(repo, "v0.5.0")
+    assert run(capsys, "plan") == planned
+
+
+def test_plan_plans_a_patch_release_again_when_its_job_is_re_run(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: first")
+    tag(repo, "v0.5.0rc1", "v0.5.0")
+    on_release_branch(repo, "0.5")
+    repo.commit("chore: release v0.5.1 (#10)")
+    tag(repo, "v0.5.1")
+    assert run(capsys, "plan") == {
+        "series": "0.5",
+        "action": "final",
+        "tag_version": "0.5.1",
+        "pending": "0.5.1",
+        "stage": "released",
+        "previous": "",
+    }
+
+
+def test_plan_refuses_a_release_commit_whose_tag_is_on_another_commit(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: first")
+    tag(repo, "v0.5.0rc1", "v0.5.0")
+    on_release_branch(repo, "0.5")
+    repo.commit("chore: release v0.5.0 (#9)")
+    message = fails(capsys, "plan")
+    assert "Release PR says v0.5.0, but the next version is v0.5.1." in message
+
+
+def test_plan_after_a_tagged_release_commit_updates_the_patch_release_pr(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: first")
+    tag(repo, "v0.5.0rc1")
+    on_release_branch(repo, "0.5")
+    repo.commit("chore: release v0.5.0 (#9)")
+    tag(repo, "v0.5.0")
+    repo.commit("fix: backported (#10)")
+    assert run(capsys, "plan") == {
+        "series": "0.5",
+        "action": "pr",
+        "tag_version": "",
+        "pending": "0.5.1",
+        "stage": "released",
+        "previous": "",
+    }
+
+
 def test_plan_stops_at_a_release_commit_that_was_never_tagged(
     repo: Repo, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -731,9 +802,38 @@ def test_tag_final_release_refuses_mismatched_version_files(
 def test_tag_refuses_an_existing_tag(
     repo: Repo, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # Even on HEAD: only a final release is tagged again, by a re-run of its job.
     repo.commit("feat: first")
     tag(repo, "v0.1.0rc1")
     assert "Tag v0.1.0rc1 already exists." in fails(capsys, "tag", "0.1.0rc1")
+
+
+def test_tag_final_release_again_on_its_tag_creates_nothing(
+    repo: Repo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VERSION_FILES", "VERSION")
+    on_release_branch(repo, "0.1")
+    repo.commit("chore: release v0.1.0 (#3)", {"VERSION": "0.1.0\n"})
+    run(capsys, "tag", "0.1.0", "--final")
+    tagged = repo.git("rev-parse", "v0.1.0")
+    remote = repo.git("ls-remote", "origin", "refs/tags/v0.1.0")
+    main(["tag", "0.1.0", "--final"])
+    captured = capsys.readouterr()
+    assert captured.out == "tag=v0.1.0\n"
+    assert captured.err == "::notice::v0.1.0 is already on HEAD: nothing to tag.\n"
+    assert repo.git("rev-parse", "v0.1.0") == tagged
+    assert repo.git("ls-remote", "origin", "refs/tags/v0.1.0") == remote
+    assert repo.git("status", "--porcelain") == ""
+
+
+def test_tag_final_release_refuses_its_tag_on_another_commit(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: first")
+    tag(repo, "v0.1.0")
+    repo.commit("chore: release v0.1.0 (#3)")
+    message = fails(capsys, "tag", "0.1.0", "--final")
+    assert "Tag v0.1.0 already exists." in message
 
 
 def test_tag_with_a_branch_pushes_both(

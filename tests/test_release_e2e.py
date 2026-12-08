@@ -442,6 +442,11 @@ def test_alphas_betas_candidates_and_two_lines(  # noqa: PLR0915
         "0.2.0",
         "0.1",
     )
+    # Re-running the job (gh failed after the tag was pushed) plans the same and leaves
+    # the tag alone, so the steps after it run again.
+    tagged = repo.git("rev-parse", "v0.2.0")
+    assert flow.update("release/0.2") == plan
+    assert repo.git("rev-parse", "v0.2.0") == tagged
     assert flow.sync_changelog("v0.2.0") == "v0.3.0.dev0"
     # Every later commit on main describes above the final, until the next alpha.
     flow.merge("main", "feat: I (#14)")

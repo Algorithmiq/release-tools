@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here.
 
+## 1.7.1 (2026-12-08)
+
+### Fixes
+
+- **release:** Let the final release job be re-run after its tag was pushed ([#156](https://github.com/Algorithmiq/release-tools/pull/156))
+
 ## 1.7.0 (2026-12-04)
 
 ### Features

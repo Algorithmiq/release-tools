@@ -2,6 +2,18 @@
 
 All notable changes to this project are listed here.
 
+## 1.8.0 (2026-12-08)
+
+### Fixes
+
+- **examples:** Pin the stubs to a release that has every action they use ([#145](https://github.com/Algorithmiq/release-tools/pull/145))
+- **release:** Accept a single-quoted version in pyproject.toml ([#146](https://github.com/Algorithmiq/release-tools/pull/146))
+- **release:** Let the final release job be re-run after its tag was pushed ([#147](https://github.com/Algorithmiq/release-tools/pull/147))
+
+### Performance
+
+- **workflows:** Clone the caller blobless in the jobs that don't run git-cliff ([#154](https://github.com/Algorithmiq/release-tools/pull/154))
+
 ## 1.7.1 (2026-12-08)
 
 ### Fixes

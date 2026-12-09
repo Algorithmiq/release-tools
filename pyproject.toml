@@ -8,17 +8,17 @@ requires-python = ">=3.12"
 
 [dependency-groups]
 dev = [
-    "cyclonedx-bom==9.0.0",
+    "cyclonedx-bom==9.0.2",
     "git-cliff==2.14.2",
     "mike",
-    "prek==0.5.12",
+    "prek==0.6.0",
     "pytest==9.2.0",
     "pytest-xdist==3.8.0",
     "pyyaml==6.0.4",
     "ruff==0.17.6",
     "shellcheck-py==0.11.0.1",
-    "ty==0.0.113",
-    "zensical==0.1.4",
+    "ty==1.2.0",
+    "zensical==0.1.5",
 ]
 
 [tool.uv]
